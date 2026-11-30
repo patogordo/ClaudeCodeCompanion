@@ -34,8 +34,9 @@ const char *STATE_NAMES[STATE_COUNT] = {"idle", "thinking", "done", "question", 
 struct Rgb {
   uint8_t r, g, b;
 };
-const Rgb YELLOW = {255, 190, 0}, ORANGE = {255, 72, 0}, GREEN = {0, 230, 90}, BLUE = {30, 110, 255},
-          RED = {255, 16, 16}, WHITE = {255, 255, 255};
+// GREEN e RED puros: sem gama, as cores da tela (#00e65a e #ff1f1f) viram ciano e rosa no LED
+const Rgb YELLOW = {255, 190, 0}, ORANGE = {255, 72, 0}, GREEN = {0, 255, 0}, BLUE = {30, 110, 255},
+          RED = {255, 0, 0}, WHITE = {255, 255, 255};
 
 // Melodias: {frequência em Hz, duração em ms}; 0 Hz é pausa e {0, 0} encerra
 struct Note {
