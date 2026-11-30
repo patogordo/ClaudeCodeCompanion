@@ -93,7 +93,7 @@ assim que ele aparece; sem o cabo, volta ao BLE.
 
 A ponte também atende HTTP na mesma porta (TCP), para o portal, que não fala UDP: `GET /status` devolve o JSON e
 `POST /send`, com o comando no corpo, manda o comando. Só o portal local (`http://localhost:*`) e o publicado
-(`https://patogordo.github.io`) passam no CORS; outra origem recebe 403.
+(`https://companion.imrocha.dev` e `https://patogordo.github.io`) passam no CORS; outra origem recebe 403.
 
 Com `COMPANION_SIM=localhost:4000` no ambiente, a ponte fala com o firmware rodando no Wokwi em vez do Bluetooth: manda
 os comandos pela serial simulada (a porta `rfc2217ServerPort` do `firmware/wokwi.toml`) e responde ao `status` com a

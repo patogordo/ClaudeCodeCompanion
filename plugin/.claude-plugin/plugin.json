@@ -7,6 +7,6 @@
   },
   "license": "MIT",
   "keywords": ["usb", "bluetooth", "ble", "esp32", "hardware", "hooks"],
-  "homepage": "https://patogordo.github.io/ClaudeCodeCompanion/",
+  "homepage": "https://companion.imrocha.dev",
   "repository": "https://github.com/patogordo/ClaudeCodeCompanion"
 }

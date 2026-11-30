@@ -34,7 +34,7 @@ COMMAND_UUID = "5d1e0001-23fd-4dbe-89ca-ba268b36c947"
 STATUS_UUID = "5d1e0002-23fd-4dbe-89ca-ba268b36c947"
 STATES = ("idle", "thinking", "done", "question", "error")
 SIM = os.environ.get("COMPANION_SIM")  # host:porta da serial do Wokwi; sem isso, a ponte usa o Bluetooth
-PORTAL_ORIGINS = r"https://patogordo\.github\.io|http://(localhost|127\.0\.0\.1)(:\d+)?"  # quem pode usar o HTTP
+PORTAL_ORIGINS = r"https://companion\.imrocha\.dev|https://patogordo\.github\.io|http://(localhost|127\.0\.0\.1)(:\d+)?"  # quem pode usar o HTTP
 LOG = Path(os.environ.get("COMPANION_LOG", Path.home() / ".cache" / "claude-companion" / "bridge.log"))
 
 

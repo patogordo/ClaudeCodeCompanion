@@ -1,10 +1,10 @@
-mpa<p align="center"><img src="public/logo.svg" alt="" width="96"></p>
+<p align="center"><img src="public/logo.svg" alt="" width="96"></p>
 
 <h1 align="center">Claude Code Companion</h1>
 
 <p align="center">O mascote do <strong>Claude Code</strong> na sua mesa, com olhos de LED que mostram, pelo cabo USB ou
 por Bluetooth, o que ele está fazendo.<br>
-<a href="https://patogordo.github.io/ClaudeCodeCompanion/">patogordo.github.io/ClaudeCodeCompanion</a></p>
+<a href="https://companion.imrocha.dev">companion.imrocha.dev</a></p>
 
 ---
 
@@ -144,9 +144,9 @@ Use o Chrome ou o Edge, no computador ou no Android: Safari, Firefox e iPhone n�
 `plugin/bin/companion bridge`), o portal fala com ela em `http://localhost:47321`. É assim que ele alcança o simulador
 do Wokwi (`COMPANION_SIM=localhost:4000 plugin/bin/companion bridge`), e funciona em qualquer navegador. O Chrome pode
 pedir permissão para o site acessar a rede local. O portal está
-publicado em [patogordo.github.io/ClaudeCodeCompanion](https://patogordo.github.io/ClaudeCodeCompanion/): o workflow
-`.github/workflows/pages.yml` roda formatação, tipos e testes em todo push e publica na `main`. Em outro lugar,
-`pnpm generate` gera um site estático em `.output/public`, que precisa de HTTPS (o Web Bluetooth exige).
+publicado em [companion.imrocha.dev](https://companion.imrocha.dev), na Vercel; o workflow
+`.github/workflows/pages.yml` roda formatação, tipos e testes em todo push. Em outro lugar, `pnpm generate` gera um site
+estático em `.output/public`, que precisa de HTTPS (o Web Bluetooth exige) e de entrar no `PORTAL_ORIGINS` da ponte.
 
 ## Onde fica cada coisa
 
