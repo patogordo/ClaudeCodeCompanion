@@ -69,6 +69,10 @@ const Note *song = nullptr;
 uint32_t noteEnd = 0;
 const Note *music = nullptr;  // começo da música tocando: os olhos piscam com as notas e os sons de estado ficam quietos
 
+const int TUNE_MAX = 300;   // MAX_NOTES em shared/songs.ts (há teste)
+Note tune[TUNE_MAX + 1];    // a música que o portal manda (new, +, tune); a posição a mais é o {0, 0} do fim
+int tuneCount = 0;
+
 void buzz(uint16_t hz) {
   if (!hz || !volume) {
     ledcWrite(BUZZER_PIN, 0);
@@ -87,6 +91,12 @@ void play(const Note *s) {
 void playMusic(const Note *s) {
   play(s);
   music = s;
+}
+
+void stopMusic() {
+  if (!music) return;
+  play(nullptr);
+  buzz(0);
 }
 
 void soundTick(uint32_t now) {
@@ -277,10 +287,7 @@ void checkButton(uint32_t now) {
   if (down && now - downAt >= HOLD_MS) powerOff();
   if (!down && downAt) {
     if (now - downAt > 30) {  // toque curto: para a música e volta ao repouso
-      if (music) {
-        play(nullptr);
-        buzz(0);
-      }
+      stopMusic();
       setState(IDLE);
     }
     downAt = 0;
@@ -288,6 +295,21 @@ void checkButton(uint32_t now) {
 }
 
 // ---------------- Comandos ----------------
+// " Hz ms Hz ms ...": uma nota inválida para aqui, e o "tune N" acusa porque a contagem não bate
+void addNotes(const char *p) {
+  while (tuneCount < TUNE_MAX) {
+    char *end;
+    long hz = strtol(p, &end, 10);
+    if (end == p) return;
+    p = end;
+    long ms = strtol(p, &end, 10);
+    if (end == p || ms < 1 || ms > 60000 || (hz && (hz < 50 || hz > 5000))) return;
+    p = end;
+    tune[tuneCount++] = {uint16_t(hz), uint16_t(ms)};
+    tune[tuneCount] = {0, 0};
+  }
+}
+
 void handle(String cmd) {
   cmd.trim();
   cmd.toLowerCase();
@@ -310,6 +332,21 @@ void handle(String cmd) {
   } else if (name == "music") {  // music N (1 a SONG_COUNT); sem número, a primeira
     if (arg < 0) arg = 1;
     if (arg >= 1 && arg <= SONG_COUNT) playMusic(SONG_LIST[arg - 1]);
+    return;
+  } else if (name == "new") {  // new, as notas em um ou mais "+ Hz ms Hz ms ...", e tune N toca se chegaram as N
+    stopMusic();
+    tuneCount = 0;
+    return;
+  } else if (name == "+") {
+    addNotes(cmd.c_str() + 1);
+    return;
+  } else if (name == "tune") {
+    if (tuneCount && arg == tuneCount) {
+      playMusic(tune);
+    } else {
+      Serial.printf("música incompleta: %d notas\n", tuneCount);
+      play(SND_ERROR);
+    }
     return;
   } else if (name == "off") {
     return powerOff();

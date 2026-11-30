@@ -37,6 +37,9 @@ batem e que os hooks só mandam comandos que existem.
 | `vol N` | Volume de 0 a 100 (0 é mudo). Bipa para conferir e fica guardado na flash |
 | `bri N` | Brilho de 5 a 100. Fica guardado na flash |
 | `music N` | Toca a música N (1 a 34, a ordem de `SONGS` em `shared/protocol.ts`) com os olhos piscando; um toque no botão para |
+| `new` | Começa uma música enviada: para a que estiver tocando e esvazia as notas |
+| `+ Hz ms Hz ms ...` | Junta notas à música enviada, as que couberem em 31 bytes. 0 Hz é pausa; até 300 notas no total |
+| `tune N` | Toca a música enviada se chegaram exatamente N notas; senão, faz o som de erro. Some ao desligar |
 | `off` | Desliga (deep sleep). Para ligar, segure o botão por 1 s |
 | `status` | Só na serial: imprime o status (no BLE, leia a característica de status) |
 

@@ -52,7 +52,8 @@ Portal no navegador ───────────── Web Bluetooth ──
   senão por Bluetooth (bleak). Tem também uma skill: peça ao Claude
   "abaixa o volume do companion" ou "quanto tem de bateria?".
 - **Portal** (`app/`): página que conecta pelo Web Bluetooth e mostra os olhos ao vivo, a bateria e os superpoderes;
-  ajusta volume e brilho, testa os estados e desliga. Funciona ao mesmo tempo que o plugin.
+  ajusta volume e brilho, testa os estados, toca músicas (inclusive as que você pedir a uma IA) e desliga. Funciona ao
+  mesmo tempo que o plugin.
 
 O protocolo (UUIDs, comandos, status) está em [`docs/protocolo.md`](docs/protocolo.md).
 
@@ -157,6 +158,7 @@ publicado em [patogordo.github.io/ClaudeCodeCompanion](https://patogordo.github.
 | `.claude-plugin/marketplace.json` | Marketplace local, para instalar o plugin desta pasta |
 | `app/app.vue` | O portal |
 | `shared/protocol.ts` | UUIDs, estados e validação do status, usados pelo portal e pelos testes |
+| `shared/songs.ts` | Suas músicas: o prompt para a IA, a validação e os comandos de envio |
 | `tests/` | Confere que firmware, plugin e portal falam o mesmo protocolo |
 | `3d/` | STL do corpo para imprimir e o `gerar.py`, que gera os STL |
 | `docs/` | Hardware, energia, impressão 3D, protocolo e capturas de tela |

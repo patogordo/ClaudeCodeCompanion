@@ -17,6 +17,7 @@ import {
   type State,
   type Status,
 } from '#shared/protocol'
+import { MAX_SONGS, SONG_PROMPT, mergeSongs, parseSongs, uploadCommands, type Song } from '#shared/songs'
 
 type Conn = 'idle' | 'unsupported' | 'connecting' | 'ready' | 'lost' | 'failed' | 'noBridge' | 'bridgeEmpty'
 const CONN_TEXT: Record<Conn, string> = {
@@ -59,6 +60,11 @@ const battery = computed(() => {
 onMounted(() => {
   hasBluetooth.value = !!navigator.bluetooth
   if (!hasBluetooth.value) conn.value = 'unsupported'
+  try {
+    songs.value = readSongs()
+  } catch {
+    notice.value = 'Não consegui ler as músicas salvas neste navegador. Elas continuam guardadas, sem alteração.'
+  }
 })
 
 // O Chrome recusa duas operações GATT ao mesmo tempo: tudo passa por esta fila
@@ -158,13 +164,13 @@ function missed() {
   if (++misses >= 3) onLost()
 }
 
-async function send(text: string) {
+async function send(...texts: string[]) {
   try {
     if (via.value === 'bridge') {
-      await fetch(`${BRIDGE}/send`, { method: 'POST', body: text })
+      for (const text of texts) await fetch(`${BRIDGE}/send`, { method: 'POST', body: text })
       await refresh() // mostra na hora, sem esperar a próxima pergunta
     } else if (commandChar) {
-      await gatt(() => commandChar!.writeValueWithResponse(new TextEncoder().encode(text)))
+      for (const text of texts) await gatt(() => commandChar!.writeValueWithResponse(new TextEncoder().encode(text)))
     }
   } catch {
     // a conexão caiu no meio: quem cuida é o refresh ou o gattserverdisconnected
@@ -187,6 +193,70 @@ function slid(text: string) {
 
 function powerOff() {
   if (confirm('Desligar o Companion? Para ligar de novo, segure o botão dele por 1 s.')) send('off')
+}
+
+// ---------------- Suas músicas ----------------
+const SONGS_KEY = 'companion.songs'
+const songs = ref<Song[]>([])
+const pasted = ref('')
+const notice = ref('')
+const sending = ref(false) // uma música por vez: duas misturariam as notas no Companion
+
+function readSongs() {
+  const saved = localStorage.getItem(SONGS_KEY)
+  return saved ? parseSongs(saved) : []
+}
+
+// Relê antes de gravar: outra aba pode ter mudado, e o que não dá para ler não é sobrescrito
+function changeSongs(change: (current: Song[]) => Song[], done: string) {
+  try {
+    const next = change(readSongs())
+    localStorage.setItem(SONGS_KEY, JSON.stringify(next))
+    songs.value = next
+    notice.value = done
+    return true
+  } catch (e) {
+    notice.value = (e as Error).message
+    return false
+  }
+}
+
+async function copyPrompt() {
+  try {
+    await navigator.clipboard.writeText(SONG_PROMPT)
+    notice.value = 'Prompt copiado. Cole na IA e escreva o nome da música no final.'
+  } catch {
+    notice.value = 'O navegador não deixou copiar. Copie pelo texto em "Ver o prompt".'
+  }
+}
+
+function addPasted() {
+  if (changeSongs(current => mergeSongs(current, parseSongs(pasted.value)), 'Música salva.')) pasted.value = ''
+}
+
+function removeSong(name: string) {
+  if (confirm(`Apagar "${name}"?`)) changeSongs(current => current.filter(s => s.name !== name), 'Música apagada.')
+}
+
+async function playSong(song: Song) {
+  sending.value = true
+  notice.value = `Enviando "${song.name}"…`
+  await send(...uploadCommands(song))
+  sending.value = false
+  notice.value = ''
+}
+
+function downloadBackup() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(songs.value, null, 2)], { type: 'application/json' }))
+  Object.assign(document.createElement('a'), { href: url, download: 'companion-musicas.json' }).click()
+  setTimeout(() => URL.revokeObjectURL(url))
+}
+
+async function restoreBackup(event: Event) {
+  const input = event.target as HTMLInputElement
+  const text = await input.files?.[0]?.text()
+  input.value = '' // escolher o mesmo arquivo de novo também conta
+  if (text !== undefined) changeSongs(current => mergeSongs(current, parseSongs(text)), 'Backup restaurado.')
 }
 </script>
 
@@ -308,6 +378,52 @@ function powerOff() {
           {{ name }}
         </button>
       </div>
+    </section>
+
+    <section class="card">
+      <h2>Suas músicas ({{ songs.length }} de {{ MAX_SONGS }})</h2>
+      <div v-if="songs.length" class="songs">
+        <span v-for="s in songs" :key="s.name" class="song">
+          <button class="ghost" :disabled="!ready || sending" @click="playSong(s)">{{ s.name }}</button>
+          <button class="ghost" :aria-label="`Apagar ${s.name}`" @click="removeSong(s.name)">×</button>
+        </span>
+      </div>
+      <p v-else class="muted">Peça a uma IA a melodia que quiser e cole a resposta aqui.</p>
+      <ol class="steps song-steps">
+        <li>
+          Copie o prompt, cole numa IA e escreva o nome da música no final. Se tiver o MIDI, anexe.
+          <div class="songs">
+            <button class="ghost" @click="copyPrompt">Copiar o prompt</button>
+          </div>
+          <details>
+            <summary class="muted">Ver o prompt</summary>
+            <pre class="prompt">{{ SONG_PROMPT }}</pre>
+          </details>
+        </li>
+        <li>
+          <label for="pasted">Cole a resposta da IA:</label>
+          <textarea
+            id="pasted"
+            v-model="pasted"
+            rows="4"
+            spellcheck="false"
+            placeholder='{"name": "…", "bpm": 120, "notes": "E5:1 …"}'
+          />
+          <button :disabled="!pasted.trim()" @click="addPasted">Salvar a música</button>
+        </li>
+      </ol>
+      <p class="notice" role="status">{{ notice }}</p>
+      <div class="songs">
+        <button class="ghost" :disabled="!songs.length" @click="downloadBackup">Baixar backup</button>
+        <label class="restore">
+          Restaurar backup
+          <input type="file" accept=".json,application/json" @change="restoreBackup" />
+        </label>
+      </div>
+      <p class="muted hint">
+        As músicas ficam só neste navegador. Para usar em outro dispositivo, baixe o backup e restaure lá; as que já
+        estiverem lá continuam, e as de mesmo nome são trocadas.
+      </p>
     </section>
 
     <section class="card">
@@ -646,6 +762,53 @@ footer a {
 .songs {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+.song {
+  display: inline-flex;
+}
+.song button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.song button:last-child {
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  padding: 8px 12px;
+}
+.song-steps {
+  margin: 12px 0;
+}
+.song-steps .songs,
+.song-steps details {
+  margin-top: 8px;
+}
+.prompt {
+  max-height: 240px;
+  white-space: pre-wrap;
+}
+textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font:
+    0.85rem/1.5 ui-monospace,
+    monospace;
+  resize: vertical;
+}
+.notice:not(:empty) {
+  margin-bottom: 12px;
+}
+.restore {
+  font-size: 0.9rem;
+}
+.restore input {
+  max-width: 100%;
+  font: inherit;
 }
 </style>
