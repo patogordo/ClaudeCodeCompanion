@@ -86,6 +86,16 @@ export const SONGS = [
   'Nocturne of Shadow',
   'Requiem of Spirit',
   'Prelude of Light',
+  'Meu Amigo Totoro',
+  'Sanpo (Totoro)',
+  'O Caminho do Vento (Totoro)',
+  'Merry-Go-Round of Life (O Castelo Animado)',
+  'Always With Me (A Viagem de Chihiro)',
+  'Carrying You (O Castelo no Céu)',
+  'Princesa Mononoke',
+  'Ashitaka e San (Princesa Mononoke)',
+  'A Town with an Ocean View (Kiki)',
+  'Réquiem de Nausicaä',
 ]
 export const musicCommand = (n: number) => `music ${n}`
 

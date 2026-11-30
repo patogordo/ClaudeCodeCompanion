@@ -36,7 +36,7 @@ batem e que os hooks só mandam comandos que existem.
 | `error` | Erro: vermelho, com dois bipes descendo |
 | `vol N` | Volume de 0 a 100 (0 é mudo). Bipa para conferir e fica guardado na flash |
 | `bri N` | Brilho de 5 a 100. Fica guardado na flash |
-| `music N` | Toca a música N (1 a 24, a ordem de `SONGS` em `shared/protocol.ts`) com os olhos piscando; um toque no botão para |
+| `music N` | Toca a música N (1 a 34, a ordem de `SONGS` em `shared/protocol.ts`) com os olhos piscando; um toque no botão para |
 | `off` | Desliga (deep sleep). Para ligar, segure o botão por 1 s |
 | `status` | Só na serial: imprime o status (no BLE, leia a característica de status) |
 

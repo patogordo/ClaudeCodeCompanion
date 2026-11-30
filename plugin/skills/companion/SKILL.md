@@ -17,7 +17,7 @@ Os hooks do plugin já mudam os olhos sozinhos a cada passo; use esta skill só 
 | Erro (vermelho, com som) | `companion send error` |
 | Volume de 0 a 100 (bipa para conferir) | `companion send vol 40` |
 | Brilho de 5 a 100 | `companion send bri 60` |
-| Tocar música: 1 Korobeiniki, 2 Ode à Alegria, 3 Für Elise, 4 Parabéns a Você, 5 Brilha, Brilha Estrelinha, 6 Jingle Bells, 7 Frère Jacques, 8 Pequena Serenata Noturna, 9 Quinta Sinfonia, 10 When the Saints, 11 Marcha Nupcial, 12 We are Charlie Kirk, 13 Zelda's Lullaby, 14 Epona's Song, 15 Saria's Song, 16 Sun's Song, 17 Song of Time, 18 Song of Storms, 19 Minuet of Forest, 20 Bolero of Fire, 21 Serenade of Water, 22 Nocturne of Shadow, 23 Requiem of Spirit, 24 Prelude of Light | `companion send music 2` |
+| Tocar música: 1 Korobeiniki, 2 Ode à Alegria, 3 Für Elise, 4 Parabéns a Você, 5 Brilha, Brilha Estrelinha, 6 Jingle Bells, 7 Frère Jacques, 8 Pequena Serenata Noturna, 9 Quinta Sinfonia, 10 When the Saints, 11 Marcha Nupcial, 12 We are Charlie Kirk, 13 Zelda's Lullaby, 14 Epona's Song, 15 Saria's Song, 16 Sun's Song, 17 Song of Time, 18 Song of Storms, 19 Minuet of Forest, 20 Bolero of Fire, 21 Serenade of Water, 22 Nocturne of Shadow, 23 Requiem of Spirit, 24 Prelude of Light, 25 Meu Amigo Totoro, 26 Sanpo (Totoro), 27 O Caminho do Vento (Totoro), 28 Merry-Go-Round of Life (O Castelo Animado), 29 Always With Me (A Viagem de Chihiro), 30 Carrying You (O Castelo no Céu), 31 Princesa Mononoke, 32 Ashitaka e San (Princesa Mononoke), 33 A Town with an Ocean View (Kiki), 34 Réquiem de Nausicaä | `companion send music 2` |
 | Desligar (liga de novo segurando o botão por 1 s) | `companion send off` |
 
 O `status` devolve JSON, por exemplo
