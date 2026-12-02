@@ -20,7 +20,7 @@
 #define LEFT_EYE_PIN 5   // o olho esquerdo de quem olha de frente
 #define RIGHT_EYE_PIN 6
 #define EYE_PIXELS 2     // por olho: a janelinha do mascote tem um pixel de largura por dois de altura
-#define LIT_ROWS 1       // quantas linhas acendem, de cima para baixo: 1 = só a pupila de cima, 2 = o olho inteiro
+#define LIT_ROWS 2       // quantas linhas acendem, de cima para baixo: 1 = só a pupila de cima, 2 = o olho inteiro
 #define BUZZER_PIN 4
 #define BUTTON_PIN 3     // só os GPIO0 a 5 acordam o C3 do deep sleep
 #define BATTERY_PIN 2    // divisor 1:1 a partir do BAT+; sem bateria, no 3V3
