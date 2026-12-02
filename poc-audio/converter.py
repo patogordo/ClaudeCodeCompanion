@@ -13,10 +13,12 @@ src = sys.argv[1]
 secs = sys.argv[2] if len(sys.argv) > 2 else "25"
 start = sys.argv[3] if len(sys.argv) > 3 else "0"
 
-# Alto-falante de 40 mm não toca grave: o passa-alta tira o que só gastaria potência. O compressor deixa tudo mais alto.
+# Alto-falante de 40 mm não toca grave: o passa-alta tira o que só gastaria potência. Compressor forte + limitador
+# deixam a música perto do volume máximo do PWM o tempo todo (soa mais alto, com menos dinâmica).
 pcm = subprocess.run(
     ["ffmpeg", "-v", "error", "-ss", start, "-t", secs, "-i", src,
-     "-af", "highpass=f=250,acompressor=threshold=-20dB:ratio=4:makeup=6,loudnorm=I=-12:TP=-1,afade=t=out:st="
+     "-af", "highpass=f=300,acompressor=threshold=-35dB:ratio=10:attack=3:release=80:makeup=20,volume=9dB,"
+     "alimiter=limit=0.97:level=false,afade=t=out:st="
      + str(float(secs) - 1.5) + ":d=1.5",
      "-ac", "1", "-ar", str(RATE), "-f", "u8", "-"],
     check=True, capture_output=True).stdout
