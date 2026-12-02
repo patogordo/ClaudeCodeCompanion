@@ -20,6 +20,7 @@
 #define LEFT_EYE_PIN 5   // o olho esquerdo de quem olha de frente
 #define RIGHT_EYE_PIN 6
 #define EYE_PIXELS 2     // por olho: a janelinha do mascote tem um pixel de largura por dois de altura
+#define LIT_ROWS 1       // quantas linhas acendem, de cima para baixo: 1 = só a pupila de cima, 2 = o olho inteiro
 #define BUZZER_PIN 4
 #define BUTTON_PIN 3     // só os GPIO0 a 5 acordam o C3 do deep sleep
 #define BATTERY_PIN 2    // divisor 1:1 a partir do BAT+; sem bateria, no 3V3
@@ -151,11 +152,14 @@ uint32_t colorAt(uint32_t t) {
   }
 }
 
+void paint(Adafruit_NeoPixel &eye, uint32_t c) {
+  eye.clear();
+  eye.fill(c, 0, LIT_ROWS);
+  eye.show();
+}
+
 void fillAll(uint32_t c) {
-  for (auto &eye : eyes) {
-    eye.fill(c);
-    eye.show();
-  }
+  for (auto &eye : eyes) paint(eye, c);
 }
 
 void showFrame(uint32_t t) {
@@ -163,12 +167,12 @@ void showFrame(uint32_t t) {
   int i = song - music - 1;  // a nota que está soando
   bool lit = music[i].hz && (int32_t)(noteEnd - t) > 20;
   for (int e = 0; e < 2; e++) {
-    eyes[e].fill(lit ? rgb(PARTY[(i + e * 3) % 6], 1) : 0);
-    eyes[e].show();
+    paint(eyes[e], lit ? rgb(PARTY[(i + e * 3) % 6], 1) : 0);
   }
 }
 
 void setRow(int row, uint32_t c) {  // a mesma linha nos dois olhos
+  if (row >= LIT_ROWS) return;
   for (auto &eye : eyes) {
     eye.setPixelColor(row, c);
     eye.show();
