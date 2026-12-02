@@ -9,6 +9,8 @@ import {
   STATES,
   STATUS_UUID,
   brightnessCommand,
+  colorCommand,
+  flipCommand,
   hex,
   parseStatus,
   volumeCommand,
@@ -46,16 +48,22 @@ test('os hooks só mandam comandos que o firmware entende', () => {
 })
 
 test('parseStatus aceita o JSON do firmware', () => {
-  assert.deepEqual(parseStatus('{"fw":"1.0.0","state":"done","vol":60,"bri":40,"bat":87,"mv":4012,"i2c":[60]}'), {
-    fw: '1.0.0',
-    state: 'done',
-    vol: 60,
-    bri: 40,
-    bat: 87,
-    mv: 4012,
-    i2c: [60],
-  })
+  assert.deepEqual(
+    parseStatus('{"fw":"1.1.0","state":"done","vol":60,"bri":40,"flip":2,"bat":87,"mv":4012,"i2c":[60]}'),
+    {
+      fw: '1.1.0',
+      state: 'done',
+      vol: 60,
+      bri: 40,
+      flip: 2,
+      bat: 87,
+      mv: 4012,
+      i2c: [60],
+    },
+  )
   assert.equal(parseStatus('{"fw":"1.0.0","state":"idle","vol":0,"bri":5,"bat":-1,"mv":0,"i2c":[]}')?.bat, null)
+  // firmware 1.0.0 não manda o flip
+  assert.equal(parseStatus('{"fw":"1.0.0","state":"idle","vol":0,"bri":5,"bat":-1,"mv":0,"i2c":[]}')?.flip, null)
 })
 
 test('parseStatus recusa o que não veio do firmware', () => {
@@ -69,6 +77,7 @@ test('parseStatus recusa o que não veio do firmware', () => {
     JSON.stringify({ ...ok, bri: 1.5 }),
     JSON.stringify({ ...ok, bat: -2 }),
     JSON.stringify({ ...ok, i2c: [200] }),
+    JSON.stringify({ ...ok, flip: 4 }),
     JSON.stringify({ ...ok, fw: 1 }),
   ]) {
     assert.equal(parseStatus(bad), null, bad)
@@ -81,6 +90,11 @@ test('volume e brilho saem dentro da faixa do firmware', () => {
   assert.equal(brightnessCommand(0), 'bri 5')
   assert.equal(brightnessCommand(42.6), 'bri 43')
   assert.equal(hex(60), '0x3C')
+  assert.equal(flipCommand(false, false), 'flip 0')
+  assert.equal(flipCommand(true, false), 'flip 1')
+  assert.equal(flipCommand(false, true), 'flip 2')
+  assert.equal(colorCommand('#FF8800', '#0000ff'), 'color ff8800 0000ff')
+  assert.ok(colorCommand('#ffffff', '#ffffff').length <= 31)
 })
 
 test('o portal lista as mesmas músicas do firmware', () => {

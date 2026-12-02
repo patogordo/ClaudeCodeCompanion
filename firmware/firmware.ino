@@ -9,7 +9,7 @@
 #include <Preferences.h>
 #include <esp_sleep.h>
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"
 #define BLE_NAME "Claude Companion"
 #define SERVICE_UUID "5d1e0000-23fd-4dbe-89ca-ba268b36c947"
 #define COMMAND_UUID "5d1e0001-23fd-4dbe-89ca-ba268b36c947"
@@ -57,6 +57,10 @@ Preferences prefs;
 
 State state = IDLE;
 uint8_t volume = 60, brightness = 40;  // 0 a 100, guardados na flash
+uint8_t flip = 0;                      // bit 0: olho esquerdo montado de ponta-cabeça; bit 1: o direito. Na flash
+uint32_t custom[2];                    // color: cima e embaixo, nos dois olhos, até o próximo estado
+bool showCustom = false;
+uint32_t eyeTestEnd = 0;               // até quando a pupila de cima fica branca, para conferir o flip
 int batteryMv = 0, batteryPct = -1;    // -1: sem bateria (só USB, ou no Wokwi)
 
 BLECharacteristic *statusChar = nullptr;
@@ -152,30 +156,48 @@ uint32_t colorAt(uint32_t t) {
   }
 }
 
-void paint(Adafruit_NeoPixel &eye, uint32_t c) {
-  eye.clear();
-  eye.fill(c, 0, LIT_ROWS);
-  eye.show();
+// A linha 0 é a de cima; com o olho invertido no flip, o LED de cima é o último da fita
+int pixelOf(int e, int row) { return flip >> e & 1 ? EYE_PIXELS - 1 - row : row; }
+
+void paint(int e, uint32_t c, int rows = LIT_ROWS) {
+  eyes[e].clear();
+  for (int row = 0; row < rows; row++) eyes[e].setPixelColor(pixelOf(e, row), c);
+  eyes[e].show();
+}
+
+// As duas pupilas de um olho em cores diferentes (de brincadeira: com o difusor, elas se misturam um pouco)
+void paintRows(int e, uint32_t top, uint32_t bottom) {
+  eyes[e].setPixelColor(pixelOf(e, 0), top);
+  eyes[e].setPixelColor(pixelOf(e, 1), bottom);
+  eyes[e].show();
 }
 
 void fillAll(uint32_t c) {
-  for (auto &eye : eyes) paint(eye, c);
+  for (int e = 0; e < 2; e++) paint(e, c);
 }
 
 void showFrame(uint32_t t) {
-  if (!music || song == music) return fillAll(colorAt(t));
+  if ((int32_t)(eyeTestEnd - t) > 0) {  // depois do flip: só a pupila de cima, em branco, para conferir
+    for (int e = 0; e < 2; e++) paint(e, rgb(WHITE, 1), 1);
+    return;
+  }
+  if (!music || song == music) {
+    if (!showCustom) return fillAll(colorAt(t));
+    for (int e = 0; e < 2; e++) paintRows(e, custom[0], custom[1]);
+    return;
+  }
   int i = song - music - 1;  // a nota que está soando
   bool lit = music[i].hz && (int32_t)(noteEnd - t) > 20;
-  for (int e = 0; e < 2; e++) {
-    paint(eyes[e], lit ? rgb(PARTY[(i + e * 3) % 6], 1) : 0);
+  for (int e = 0; e < 2; e++) {  // na festa, a pupila de cima e a de baixo trocam de cor em contratempo
+    paintRows(e, lit ? rgb(PARTY[(i + e * 3) % 6], 1) : 0, lit ? rgb(PARTY[(i + e * 3 + 2) % 6], 1) : 0);
   }
 }
 
 void setRow(int row, uint32_t c) {  // a mesma linha nos dois olhos
   if (row >= LIT_ROWS) return;
-  for (auto &eye : eyes) {
-    eye.setPixelColor(row, c);
-    eye.show();
+  for (int e = 0; e < 2; e++) {
+    eyes[e].setPixelColor(pixelOf(e, row), c);
+    eyes[e].show();
   }
 }
 
@@ -208,8 +230,8 @@ void bootAnimation() {
 void handle(String cmd);
 String statusJson() {
   char buf[200];
-  snprintf(buf, sizeof buf, "{\"fw\":\"%s\",\"state\":\"%s\",\"vol\":%d,\"bri\":%d,\"bat\":%d,\"mv\":%d,\"i2c\":[]}",
-           FW_VERSION, STATE_NAMES[state], volume, brightness, batteryPct, batteryMv);
+  snprintf(buf, sizeof buf, "{\"fw\":\"%s\",\"state\":\"%s\",\"vol\":%d,\"bri\":%d,\"flip\":%d,\"bat\":%d,\"mv\":%d,\"i2c\":[]}",
+           FW_VERSION, STATE_NAMES[state], volume, brightness, flip, batteryPct, batteryMv);
   return buf;
 }
 
@@ -240,6 +262,7 @@ void setState(State s) {
   if (s == DONE && !music) play(SND_DONE);
   if (s == ERROR && !music) play(SND_ERROR);
   state = s;
+  showCustom = false;
   publishStatus();
 }
 
@@ -333,6 +356,16 @@ void handle(String cmd) {
     brightness = constrain(arg, 5L, 100L);
     prefs.putUChar("bri", brightness);
     applyBrightness();
+  } else if (name == "flip" && arg >= 0) {  // flip N: 0 a 3, os olhos montados de ponta-cabeça
+    flip = arg & 3;
+    prefs.putUChar("flip", flip);
+    eyeTestEnd = millis() + 2000;
+  } else if (name == "color") {  // color RRGGBB RRGGBB: cima e embaixo, nos dois olhos, até o próximo estado
+    char *end;
+    custom[0] = strtoul(cmd.c_str() + 6, &end, 16);
+    custom[1] = strtoul(end, nullptr, 16);
+    showCustom = true;
+    return;
   } else if (name == "music") {  // music N (1 a SONG_COUNT); sem número, a primeira
     if (arg < 0) arg = 1;
     if (arg >= 1 && arg <= SONG_COUNT) playMusic(SONG_LIST[arg - 1]);
@@ -416,6 +449,7 @@ void setup() {
   prefs.begin("companion");
   volume = prefs.getUChar("vol", volume);
   brightness = prefs.getUChar("bri", brightness);
+  flip = prefs.getUChar("flip", flip);
   for (auto &eye : eyes) eye.begin();
   applyBrightness();
 

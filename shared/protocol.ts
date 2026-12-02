@@ -33,6 +33,7 @@ export interface Status {
   state: State
   vol: number
   bri: number
+  flip: number | null // bit 0: olho esquerdo de ponta-cabeça, bit 1: o direito; null: firmware anterior ao 1.1.0
   bat: number | null // null: sem bateria (só USB)
   mv: number
   i2c: number[]
@@ -50,16 +51,30 @@ export function parseStatus(text: string): Status | null {
     return null
   }
   if (!raw || typeof raw !== 'object') return null
-  const { fw, state, vol, bri, bat, mv, i2c } = raw as Record<string, unknown>
+  const { fw, state, vol, bri, flip, bat, mv, i2c } = raw as Record<string, unknown>
   if (typeof fw !== 'string' || !STATES.includes(state as State)) return null
   if (!isInt(vol, 0, 100) || !isInt(bri, 0, 100) || !isInt(bat, -1, 100) || !isInt(mv, 0, 10_000)) return null
+  if (flip !== undefined && !isInt(flip, 0, 3)) return null
   if (!Array.isArray(i2c) || !i2c.every(a => isInt(a, 0, 127))) return null
-  return { fw, state: state as State, vol, bri, bat: bat < 0 ? null : bat, mv, i2c }
+  return {
+    fw,
+    state: state as State,
+    vol,
+    bri,
+    flip: flip === undefined ? null : (flip as number),
+    bat: bat < 0 ? null : bat,
+    mv,
+    i2c,
+  }
 }
 
 const clamp = (v: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, v)))
 export const volumeCommand = (v: number) => `vol ${clamp(v, 0, 100)}`
 export const brightnessCommand = (v: number) => `bri ${clamp(v, 5, 100)}`
+export const flipCommand = (left: boolean, right: boolean) => `flip ${+left | (+right << 1)}`
+// '#ff8800' do <input type="color"> vira 'ff8800'; o firmware lê em hexadecimal
+export const colorCommand = (top: string, bottom: string) =>
+  `color ${top.replace('#', '').toLowerCase()} ${bottom.replace('#', '').toLowerCase()}`
 // Mesma ordem de SONG_LIST em firmware/songs.h (há teste).
 export const SONGS = [
   'Korobeiniki',

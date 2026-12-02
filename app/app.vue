@@ -11,6 +11,8 @@ import {
   musicCommand,
   STATUS_UUID,
   brightnessCommand,
+  colorCommand,
+  flipCommand,
   hex,
   parseStatus,
   volumeCommand,
@@ -191,6 +193,17 @@ function slid(text: string) {
   send(text)
 }
 
+// ---------------- Olhos ----------------
+// flip: bit 0 é o olho esquerdo, bit 1 o direito (montados de ponta-cabeça). Vem do status; null no firmware antigo
+const flipLeft = computed(() => !!((status.value?.flip ?? 0) & 1))
+const flipRight = computed(() => !!((status.value?.flip ?? 0) & 2))
+const topColor = ref('#ff6a00')
+const bottomColor = ref('#2b6bff')
+
+function setFlip(left: boolean, right: boolean) {
+  send(flipCommand(left, right))
+}
+
 function powerOff() {
   if (confirm('Desligar o Companion? Para ligar de novo, segure o botão dele por 1 s.')) send('off')
 }
@@ -361,6 +374,42 @@ async function restoreBackup(event: Event) {
       <div class="power-off">
         <button class="danger" :disabled="!ready" @click="powerOff">Desligar o Companion</button>
         <span class="muted">Para ligar, segure o botão dele por 1 s.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Corrigir os olhos</h2>
+      <p class="muted">
+        Cada olho tem duas pupilas, uma em cima da outra. Se um olho foi montado de ponta-cabeça, as animações saem
+        invertidas. Ao mudar aqui, a pupila de cima dos dois olhos acende em branco por 2 s: marque o olho em que
+        acender a de baixo.
+      </p>
+      <p v-if="ready && status?.flip === null" class="muted hint">
+        Este firmware ({{ status?.fw }}) ainda não corrige os olhos: grave a versão 1.1.0 ou mais nova.
+      </p>
+      <div v-else class="flips">
+        <label
+          ><input type="checkbox" :checked="flipLeft" :disabled="!ready" @change="setFlip(!flipLeft, flipRight)" /> Olho
+          esquerdo invertido</label
+        >
+        <label
+          ><input type="checkbox" :checked="flipRight" :disabled="!ready" @change="setFlip(flipLeft, !flipRight)" />
+          Olho direito invertido</label
+        >
+        <button class="ghost" :disabled="!ready" @click="setFlip(flipLeft, flipRight)">Testar</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Cores de brincadeira</h2>
+      <p class="muted">
+        Uma cor na pupila de cima e outra na de baixo, nos dois olhos. Fica até o próximo estado do Claude Code.
+      </p>
+      <div class="flips">
+        <label><input v-model="topColor" type="color" :disabled="!ready" /> Em cima</label>
+        <label><input v-model="bottomColor" type="color" :disabled="!ready" /> Embaixo</label>
+        <button :disabled="!ready" @click="send(colorCommand(topColor, bottomColor))">Acender</button>
+        <button class="ghost" :disabled="!ready" @click="setState('idle')">Apagar</button>
       </div>
     </section>
 
@@ -709,6 +758,31 @@ button.danger {
 .slider output {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.flips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+.flips label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.flips input[type='checkbox'] {
+  accent-color: var(--brand);
+  width: 18px;
+  height: 18px;
+}
+.flips input[type='color'] {
+  width: 40px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
 }
 .power-off {
   display: flex;

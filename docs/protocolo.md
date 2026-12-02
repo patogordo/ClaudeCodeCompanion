@@ -36,6 +36,8 @@ batem e que os hooks só mandam comandos que existem.
 | `error` | Erro: vermelho, com dois bipes descendo |
 | `vol N` | Volume de 0 a 100 (0 é mudo). Bipa para conferir e fica guardado na flash |
 | `bri N` | Brilho de 5 a 100. Fica guardado na flash |
+| `flip N` | Corrige olhos montados de ponta-cabeça: bit 0 o esquerdo, bit 1 o direito (0 a 3). Acende a pupila de cima em branco por 2 s para conferir e fica guardado na flash |
+| `color RRGGBB RRGGBB` | Cores de brincadeira: a primeira na pupila de cima, a segunda na de baixo, nos dois olhos, até o próximo estado |
 | `music N` | Toca a música N (1 a 34, a ordem de `SONGS` em `shared/protocol.ts`) com os olhos piscando; um toque no botão para |
 | `new` | Começa uma música enviada: para a que estiver tocando e esvazia as notas |
 | `+ Hz ms Hz ms ...` | Junta notas à música enviada, as que couberem em 31 bytes. 0 Hz é pausa; até 300 notas no total |
@@ -48,7 +50,7 @@ Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: .
 ## Status
 
 ```json
-{ "fw": "1.0.0", "state": "done", "vol": 60, "bri": 40, "bat": 87, "mv": 4012, "i2c": [60] }
+{ "fw": "1.1.0", "state": "done", "vol": 60, "bri": 40, "flip": 0, "bat": 87, "mv": 4012, "i2c": [60] }
 ```
 
 | Campo | O quê |
@@ -56,6 +58,7 @@ Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: .
 | `fw` | Versão do firmware |
 | `state` | Um dos cinco estados |
 | `vol`, `bri` | Volume (0 a 100) e brilho (5 a 100) |
+| `flip` | Olhos invertidos (0 a 3, como no comando `flip`). Não vem no firmware 1.0.0 |
 | `bat` | Carga da bateria em %, ou `-1` sem bateria (só USB, ou no Wokwi) |
 | `mv` | Tensão da bateria em mV |
 | `i2c` | Endereços (decimal) encontrados no boot no superpoder das costas |

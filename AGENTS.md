@@ -39,8 +39,9 @@ Antes de entregar: `pnpm format`, `pnpm typecheck`, `pnpm test`; se mexeu no fir
   ordem de estados. Mudou um? Mude os três e o `docs/protocolo.md`; o `pnpm test` confere UUIDs, estados e hooks.
 - **Hooks nunca seguram o Claude.** Todos com `"async": true`, menos o `start` do `SessionStart`, que só dispara a ponte
   em segundo plano e sai. O `send` só manda um datagrama UDP: não importa o bleak nem espera resposta.
-- **Repouso é LED apagado:** o difusor é que deixa o olho branco. Os olhos mudam de cor inteiros (com o difusor, LEDs
-  do mesmo olho em cores diferentes viram uma cor só).
+- **Repouso é LED apagado:** o difusor é que deixa o olho branco. Os estados acendem as `LIT_ROWS` pupilas de cima
+  numa cor só; cor diferente por pupila só no `color` e na festa das músicas, de brincadeira (o difusor mistura um
+  pouco). Toda escrita nos LEDs passa pelo `pixelOf`, que aplica o `flip` (olho montado de ponta-cabeça).
 - **Um fio de dados por olho: GPIO5 (esquerdo) e GPIO6 (direito).** Nada de LED nos GPIO20 e 21 (UART0, log do boot)
   nem nos GPIO8 e 9 (strapping: o C3 não dá boot). Ligações novas seguem a tabela de `docs/hardware.md`.
 - **O loop nunca bloqueia**, fora as animações de ligar e desligar. Som é a fila de `play()`/`soundTick()`, não
