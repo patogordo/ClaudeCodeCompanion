@@ -40,6 +40,9 @@ batem e que os hooks só mandam comandos que existem.
 | `color RRGGBB RRGGBB` | Cores de brincadeira: a primeira na pupila de cima, a segunda na de baixo, nos dois olhos, até o próximo estado |
 | `look ESTADO N RRGGBB [RRGGBB]` | Cor e animação de um estado (a partir do 1.3.0), guardadas na flash. `N` é a animação (tabela abaixo); a segunda cor só vale no alternar e, sem ela, repete a primeira. No apagado, as cores podem ficar de fora |
 | `look ESTADO reset` | Volta o estado à cor e à animação de fábrica |
+| `sound LUGAR N` | Som de um estado ou do lembrete (a partir do 1.4.0), guardado na flash. `LUGAR` é um estado ou `here` (a risadinha "estou aqui"); `N` é um som de fábrica (tabela abaixo), 0 é silêncio |
+| `sound LUGAR tune N` | Guarda como som do lugar a música enviada com `new` e `+`, se chegaram exatamente N notas, até 24 |
+| `sound LUGAR reset` | Volta o lugar ao som de fábrica |
 | `music N` | Toca a música N (1 a 34, a ordem de `SONGS` em `shared/protocol.ts`) com os olhos piscando; um toque no botão para |
 | `new` | Começa uma música enviada: para a que estiver tocando e esvazia as notas |
 | `+ Hz ms Hz ms ...` | Junta notas à música enviada, as que couberem em 31 bytes. 0 Hz é pausa; até 300 notas no total |
@@ -61,8 +64,26 @@ Por exemplo, `look done 2 00ff00` deixa o pronto verde pulsando, e `look idle 1 
 `look` não entra no status: o painel guarda a sua cópia. Um `look` que não dá para entender não muda nada; na serial,
 aparece `look inválido: ...`.
 
-Parado em `done`, `question` ou `error`, o Companion dá uma risadinha ("estou aqui!") a cada 2 min, até 3 vezes. Um
-novo estado zera a contagem; volume 0 deixa tudo mudo.
+Sons do `sound` (a ordem de `SOUNDS` em `shared/protocol.ts`):
+
+| N | Som | De fábrica em |
+| --- | --- | --- |
+| 0 | Silêncio | `idle`, `thinking` |
+| 1 | Pronto: dois bipes subindo | `done` |
+| 2 | Erro: dois bipes descendo | `error` |
+| 3 | Dúvida: tum, tum, tim? | `question` |
+| 4 | Risadinha | `here` |
+| 5 | Bipe (o do volume) | |
+| 6 | Ligar | |
+| 7 | Desligar | |
+
+Pronto e erro tocam toda vez que chegam; os outros estados, só ao entrar (a permissão e a pergunta chegam juntas, e o
+pensando se repete a cada ferramenta). Nada toca por cima de uma música. Para uma melodia sua, mande `new`, os `+` com as
+notas e `sound done tune 3`, por exemplo; o painel faz isso pelo teclado. O `sound` também não entra no status, e um
+`sound` que não dá para entender não muda nada; na serial, aparece `sound inválido: ...`.
+
+Parado em `done`, `question` ou `error`, o Companion dá uma risadinha ("estou aqui!") a cada 2 min, até 3 vezes (o som do
+`here`). Um novo estado zera a contagem; volume 0 deixa tudo mudo.
 
 Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: ...`.
 

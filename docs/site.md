@@ -9,7 +9,7 @@ servidor só cuida das contas e da biblioteca de cada pessoa. Sem conta, o paine
 | Rota | O quê |
 | --- | --- |
 | `/` | Página inicial: estados, como funciona, vídeos, peças e o convite para o painel |
-| `/painel` | O painel: conectar, olhos, som e luz, presets, músicas, suas músicas, superpoderes e o plugin |
+| `/painel` | O painel: conectar, olhos, som e luz, cores e sons dos estados, presets, músicas, suas músicas (pela IA ou no teclado), superpoderes e o plugin |
 | `/entrar` | Entrar ou criar conta: passkey, Google, GitHub ou e-mail e senha. `?voltar=` diz para onde ir depois |
 | `/conta` | Nome, senha, passkeys, contas Google/GitHub ligadas, sair e excluir a conta |
 | `/redefinir-senha` | Senha nova, pelo link do e-mail |
@@ -35,7 +35,7 @@ notas (`shared/songs.ts`, que também confere cada nota) e até 30 presets (`sha
 | --- | --- |
 | `user`, `session`, `account`, `verification`, `passkey` | Do Better Auth: contas, sessões, logins ligados, tokens de e-mail e passkeys |
 | `songs` | Uma música por documento: `userId`, `name`, `bpm`, `notes`, `updatedAt`. Nome único por conta |
-| `presets` | Um preset por documento: `userId`, `name`, `vol`, `bri`, `flip`, `top`, `bottom`, `updatedAt`. Nome único por conta |
+| `presets` | Um preset por documento: `userId`, `name`, `vol`, `bri`, `flip`, `top`, `bottom`, `looks` e `sounds` (opcionais), `updatedAt`. Nome único por conta |
 
 O adaptador do Better Auth não cria índices: `ensureIndexes` (`server/utils/db.ts`) cria os únicos, os TTL de sessões
 e tokens e os de busca. Roda no boot do servidor e no `pnpm db:push` (ou `pnpm db:push:prod`, que lê o

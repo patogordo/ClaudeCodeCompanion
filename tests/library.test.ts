@@ -13,7 +13,7 @@ import {
 } from '../shared/library.ts'
 import { MAX_PRESETS, presetCommands, type Preset } from '../shared/presets.ts'
 import { MAX_NOTES, MAX_SONGS, type Song } from '../shared/songs.ts'
-import { DEFAULT_LOOKS } from '../shared/protocol.ts'
+import { DEFAULT_LOOKS, DEFAULT_SOUNDS, SOUND_MAX } from '../shared/protocol.ts'
 
 const song = (over: Partial<Song> = {}): Song => ({ name: 'Teste', bpm: 120, notes: 'A4:1 R:0.5', ...over })
 const preset = (over: Partial<Preset> = {}): Preset => ({
@@ -127,4 +127,22 @@ test('o preset com as cores dos estados valida e manda um look por estado, antes
     'color ff6a00 2b6bff',
   ])
   assert.ok(commands.every(c => c.length <= 31))
+})
+
+test('o preset com os sons dos estados valida e manda um sound por lugar, antes da cor', () => {
+  const p = preset({ sounds: { ...DEFAULT_SOUNDS, here: { bpm: 120, notes: 'A4:1 C5:1' } } })
+  assert.ok(presetSchema.safeParse(p).success)
+  for (const bad of [9, -1, 1.5, { bpm: 120, notes: 'H4:1' }, { bpm: 120, notes: 'A4:1 '.repeat(SOUND_MAX + 1) }])
+    assert.equal(presetSchema.safeParse(preset({ sounds: { ...DEFAULT_SOUNDS, done: bad as never } })).success, false)
+  assert.deepEqual(presetCommands(p).slice(3), [
+    'sound idle 0',
+    'sound thinking 0',
+    'sound done 1',
+    'sound question 3',
+    'sound error 2',
+    'new',
+    '+ 440 500 523 500',
+    'sound here tune 2',
+    'color ff6a00 2b6bff',
+  ])
 })

@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { MAX_NOTES, SONG_PROMPT, parseSongs, songNotes, uploadCommands, type Song } from '../shared/songs.ts'
+import {
+  MAX_NOTES,
+  SONG_PROMPT,
+  parseSongs,
+  playedToNotes,
+  songNotes,
+  soundCommands,
+  uploadCommands,
+  type Song,
+} from '../shared/songs.ts'
+import { SOUND_MAX } from '../shared/protocol.ts'
 
 const song = (over: Partial<Song> = {}): Song => ({
   name: 'Teste',
@@ -67,4 +77,33 @@ test('os comandos cabem em 31 bytes e levam todas as notas, na ordem', () => {
 test('o firmware aceita o mesmo tanto de notas', () => {
   const firmware = readFileSync(new URL('../firmware/firmware.ino', import.meta.url), 'utf8')
   assert.ok(firmware.includes(`TUNE_MAX = ${MAX_NOTES};`))
+})
+
+test('o som de um estado: de fábrica é um comando; a melodia vai como música e é guardada com sound tune', () => {
+  assert.deepEqual(soundCommands('done', 0), ['sound done 0'])
+  assert.deepEqual(soundCommands('here', { bpm: 120, notes: 'A4:1 R:0.5 C5:0.25' }), [
+    'new',
+    '+ 440 500 0 250 523 125',
+    'sound here tune 3',
+  ])
+  const full = soundCommands('question', { bpm: 60, notes: 'C#6:15 '.repeat(SOUND_MAX) })
+  assert.ok(full.every(c => c.length <= 31))
+  assert.equal(full.at(-1), `sound question tune ${SOUND_MAX}`)
+  assert.throws(() => soundCommands('done', { bpm: 120, notes: 'A4:1 '.repeat(SOUND_MAX + 1) }), /até 24/)
+})
+
+test('o que foi tocado no teclado vira notas: durações em semicolcheias e intervalos como pausas', () => {
+  // a 120 bpm, um tempo é 500 ms e a semicolcheia, 125 ms
+  const notes = playedToNotes(
+    [
+      { midi: 60, at: 1000, ms: 480 }, // começa onde a primeira nota começa
+      { midi: 61, at: 1490, ms: 30 }, // curta demais vira uma semicolcheia; intervalo de 10 ms some
+      { midi: 81, at: 2020, ms: 760 }, // 500 ms de intervalo é pausa de um tempo; 760 ms arredonda para 1.5
+      { midi: 72, at: 99_000, ms: 20_000 }, // pausa e nota longas param em 16 tempos
+    ],
+    120,
+  )
+  assert.equal(notes, 'C4:1 C#4:0.25 R:1 A5:1.5 R:16 C5:16')
+  assert.doesNotThrow(() => songNotes({ bpm: 120, notes }))
+  assert.equal(playedToNotes([], 120), '')
 })

@@ -5,6 +5,7 @@
 import {
   ANIM_INFO,
   DEFAULT_LOOKS,
+  DEFAULT_SOUNDS,
   SONGS,
   STATES,
   STATE_INFO,
@@ -16,9 +17,11 @@ import {
   musicCommand,
   volumeCommand,
   type Look,
+  type Sound,
+  type SoundSlot,
   type State,
 } from '#shared/protocol'
-import { looksSchema } from '#shared/library'
+import { looksSchema, soundsSchema } from '#shared/library'
 
 useHead({ title: 'Painel · Claude Code Companion' })
 
@@ -42,6 +45,14 @@ onMounted(() => {
   if (saved.success) looks.value = saved.data
 })
 watch(looks, v => localStorage.setItem(LOOKS_KEY, JSON.stringify(v)), { deep: true })
+// O som de cada estado, do mesmo jeito: o status não traz, o painel guarda a sua cópia
+const SOUNDS_KEY = 'companion.sounds'
+const sounds = ref<Record<SoundSlot, Sound>>({ ...DEFAULT_SOUNDS })
+onMounted(() => {
+  const saved = soundsSchema.safeParse(JSON.parse(localStorage.getItem(SOUNDS_KEY) ?? 'null'))
+  if (saved.success) sounds.value = saved.data
+})
+watch(sounds, v => localStorage.setItem(SOUNDS_KEY, JSON.stringify(v)), { deep: true })
 // Na tela, as cores de fábrica são as do site; o look só entra quando foi mudado
 const faceLook = computed(() =>
   face.value !== 'off' && !isDefaultLook(face.value, looks.value[face.value]) ? looks.value[face.value] : undefined,
@@ -68,6 +79,7 @@ watch(
 const SECTIONS = [
   { id: 'olhos', label: 'Olhos' },
   { id: 'estados', label: 'Estados' },
+  { id: 'sons', label: 'Sons' },
   { id: 'presets', label: 'Presets' },
   { id: 'musicas', label: 'Músicas' },
   { id: 'suas-musicas', label: 'Suas músicas' },
@@ -303,6 +315,11 @@ const SECTIONS = [
           <div class="mt-3"><LooksCard v-model="looks" /></div>
         </section>
 
+        <section id="sons" class="card p-5 sm:p-6" aria-labelledby="sons-h">
+          <h2 id="sons-h" class="display text-2xl">Sons dos estados</h2>
+          <div class="mt-3"><SoundsCard v-model="sounds" /></div>
+        </section>
+
         <section id="presets" class="card p-5 sm:p-6" aria-labelledby="presets-h">
           <h2 id="presets-h" class="display text-2xl">Presets</h2>
           <p v-if="presetNotice" class="note mt-3" role="status">{{ presetNotice }}</p>
@@ -311,6 +328,7 @@ const SECTIONS = [
               v-model:top="topColor"
               v-model:bottom="bottomColor"
               v-model:looks="looks"
+              v-model:sounds="sounds"
               v-model:notice="presetNotice"
             />
           </div>

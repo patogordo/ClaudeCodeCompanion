@@ -104,6 +104,32 @@ export const lookCommand = (s: State, l: Look) => `look ${s} ${ANIMS.indexOf(l.a
 export const lookResetCommand = (s: State) => `look ${s} reset`
 export const isDefaultLook = (s: State, l: Look) => lookCommand(s, l) === lookCommand(s, DEFAULT_LOOKS[s])
 
+// O som de cada estado e da risadinha "estou aqui" (sound), guardado na flash do Companion (firmware 1.4.0 ou mais
+// novo). Mesma ordem de SLOT_NAMES e SOUNDS no firmware (há teste). Um som é o número de um de fábrica ou uma melodia
+// curta no formato das músicas, que vai pelos comandos new e + antes do sound.
+export const SOUND_SLOTS = [...STATES, 'here'] as const
+export type SoundSlot = (typeof SOUND_SLOTS)[number]
+export const SOUND_SLOT_LABEL: Record<SoundSlot, string> = {
+  idle: 'Repouso',
+  thinking: 'Pensando',
+  done: 'Pronto',
+  question: 'Dúvida',
+  error: 'Erro',
+  here: 'Estou aqui (lembrete a cada 2 min)',
+}
+export const SOUNDS = ['Silêncio', 'Pronto', 'Erro', 'Dúvida', 'Risadinha', 'Bipe', 'Ligar', 'Desligar'] as const
+export const SOUND_MAX = 24 // notas da melodia de um estado; SOUND_MAX no firmware
+export type Sound = number | { bpm: number; notes: string }
+export const DEFAULT_SOUNDS: Record<SoundSlot, Sound> = {
+  idle: 0,
+  thinking: 0,
+  done: 1,
+  question: 3,
+  error: 2,
+  here: 4,
+}
+export const soundResetCommand = (s: SoundSlot) => `sound ${s} reset`
+
 // Mesma ordem de SONG_LIST em firmware/songs.h (há teste).
 export const SONGS = [
   'Korobeiniki',

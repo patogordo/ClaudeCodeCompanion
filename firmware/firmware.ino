@@ -9,7 +9,7 @@
 #include <Preferences.h>
 #include <esp_sleep.h>
 
-#define FW_VERSION "1.3.0"
+#define FW_VERSION "1.4.0"
 #define BLE_NAME "Claude Companion"
 #define SERVICE_UUID "5d1e0000-23fd-4dbe-89ca-ba268b36c947"
 #define COMMAND_UUID "5d1e0001-23fd-4dbe-89ca-ba268b36c947"
@@ -61,6 +61,16 @@ const Note SND_BEEP[] = {{1047, 60}, {0, 0}};
 const Note SND_QUESTION[] = {{1175, 80}, {0, 60}, {1175, 80}, {0, 60}, {1568, 160}, {0, 0}};  // tum, tum, tim?
 // "Estou aqui!": uma risadinha quando o Claude espera por você há muito tempo
 const Note SND_HERE[] = {{1568, 50}, {0, 40}, {1760, 50}, {0, 40}, {1568, 50}, {0, 40}, {2093, 90}, {0, 0}};
+// O som de cada estado e da risadinha: o comando sound muda e guarda na flash. Mesma ordem de SOUNDS e SOUND_SLOTS em
+// shared/protocol.ts; o número é um som de fábrica (0 é silêncio) ou a melodia que a pessoa compôs, de até SOUND_MAX notas.
+const Note *const SOUNDS[] = {nullptr, SND_DONE, SND_ERROR, SND_QUESTION, SND_HERE, SND_BEEP, SND_ON, SND_OFF};
+const int SOUND_COUNT = sizeof SOUNDS / sizeof *SOUNDS;
+enum Slot { HERE = STATE_COUNT, SLOT_COUNT };
+const char *SLOT_NAMES[SLOT_COUNT] = {"idle", "thinking", "done", "question", "error", "here"};
+const uint8_t DEFAULT_SOUNDS[SLOT_COUNT] = {0, 0, 1, 3, 2, 4};
+const int SOUND_MAX = 24;  // SOUND_MAX em shared/protocol.ts (há teste)
+Note melodies[SLOT_COUNT][SOUND_MAX + 1];
+const Note *sounds[SLOT_COUNT];
 const uint32_t REMIND_MS = 2 * 60 * 1000;  // a cada 2 min parado em pronto, dúvida ou erro
 const int REMIND_MAX = 3;                  // e só 3 vezes, para não incomodar quem saiu da mesa
 const Rgb PARTY[] = {RED, ORANGE, GREEN, BLUE, {190, 0, 255}, WHITE};
@@ -278,9 +288,8 @@ uint32_t stateSince = 0;
 int reminders = 0;
 
 void setState(State s) {
-  if (s == DONE && !music) play(SND_DONE);
-  if (s == ERROR && !music) play(SND_ERROR);
-  if (s == QUESTION && state != QUESTION && !music) play(SND_QUESTION);  // a permissão e a pergunta chegam juntas
+  // pronto e erro tocam sempre; os outros só ao entrar (a permissão e a pergunta chegam juntas, e o pensando se repete)
+  if (sounds[s] && !music && (s == DONE || s == ERROR || s != state)) play(sounds[s]);
   state = s;
   stateSince = millis();
   reminders = 0;
@@ -408,6 +417,30 @@ void handle(String cmd) {
       Serial.printf("look inválido: %s\n", cmd.c_str());
     }
     return;
+  } else if (name == "sound") {  // sound SLOT N, sound SLOT tune N (a música enviada) ou sound SLOT reset: na flash
+    char sl[10] = "", how[6] = "";
+    int n = -1;
+    sscanf(cmd.c_str() + 5, "%9s %5s %d", sl, how, &n);
+    int s = 0;
+    while (s < SLOT_COUNT && strcmp(sl, SLOT_NAMES[s])) s++;
+    char key[5];
+    snprintf(key, sizeof key, "snd%d", s);
+    int pick = isDigit(how[0]) ? atoi(how) : -1;
+    if (s < SLOT_COUNT && !strcmp(how, "reset")) {
+      sounds[s] = SOUNDS[DEFAULT_SOUNDS[s]];
+      prefs.remove(key);
+    } else if (s < SLOT_COUNT && pick >= 0 && pick < SOUND_COUNT) {
+      sounds[s] = SOUNDS[pick];
+      uint8_t b = pick;
+      prefs.putBytes(key, &b, 1);
+    } else if (s < SLOT_COUNT && !strcmp(how, "tune") && n == tuneCount && n >= 1 && n <= SOUND_MAX) {
+      memcpy(melodies[s], tune, (n + 1) * sizeof(Note));  // com o {0, 0} do fim
+      sounds[s] = melodies[s];
+      prefs.putBytes(key, melodies[s], n * sizeof(Note));
+    } else {
+      Serial.printf("sound inválido: %s\n", cmd.c_str());
+    }
+    return;
   } else if (name == "music") {  // music N (1 a SONG_COUNT); sem número, a primeira
     if (arg < 0) arg = 1;
     if (arg >= 1 && arg <= SONG_COUNT) playMusic(SONG_LIST[arg - 1]);
@@ -498,6 +531,19 @@ void setup() {
     if (prefs.getBytes(key, &looks[s], sizeof(Look)) != sizeof(Look) || looks[s].anim >= ANIM_COUNT)
       looks[s] = DEFAULT_LOOKS[s];
   }
+  for (int s = 0; s < SLOT_COUNT; s++) {  // 1 byte: um som de fábrica; mais: as notas da melodia
+    char key[5];
+    snprintf(key, sizeof key, "snd%d", s);
+    size_t len = prefs.isKey(key) ? prefs.getBytesLength(key) : 0;
+    uint8_t pick = DEFAULT_SOUNDS[s];
+    if (len == 1) prefs.getBytes(key, &pick, 1);
+    sounds[s] = SOUNDS[pick < SOUND_COUNT ? pick : DEFAULT_SOUNDS[s]];
+    if (len >= sizeof(Note) && len <= SOUND_MAX * sizeof(Note) && len % sizeof(Note) == 0) {
+      prefs.getBytes(key, melodies[s], len);
+      melodies[s][len / sizeof(Note)] = {0, 0};
+      sounds[s] = melodies[s];
+    }
+  }
   for (auto &eye : eyes) eye.begin();
   applyBrightness();
 
@@ -515,7 +561,7 @@ void remind(uint32_t now) {
   if (state == IDLE || state == THINKING || music || reminders >= REMIND_MAX) return;
   if (now - stateSince < REMIND_MS * (reminders + 1)) return;
   reminders++;
-  play(SND_HERE);
+  if (sounds[HERE]) play(sounds[HERE]);
 }
 
 void loop() {

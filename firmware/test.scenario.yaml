@@ -18,6 +18,8 @@ steps:
   - wait-serial: "comando desconhecido: dancing"
   - write-serial: "look dancing 1 ffffff\n"
   - wait-serial: "look inválido: look dancing 1 ffffff"
+  - write-serial: "sound done 9\n"
+  - wait-serial: "sound inválido: sound done 9"
 
   # segurar 1 s desliga
   - set-control:

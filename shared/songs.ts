@@ -1,5 +1,7 @@
 // Músicas que a pessoa pede a uma IA (com o SONG_PROMPT) e cola no portal. Ficam no localStorage ou na conta
 // (shared/library.ts) e viajam num backup JSON; o mesmo parseSongs lê a resposta da IA, o backup e o que está salvo.
+import { SOUND_MAX, type Sound, type SoundSlot } from './protocol.ts'
+
 export interface Song {
   name: string
   bpm: number
@@ -37,7 +39,7 @@ Responda só com um bloco de código JSON, sem mais nada, exatamente neste forma
 A música que eu quero: `
 
 // [Hz, ms] de cada nota; 0 Hz é pausa
-export function songNotes({ bpm, notes }: Song): [number, number][] {
+export function songNotes({ bpm, notes }: Pick<Song, 'bpm' | 'notes'>): [number, number][] {
   const items = notes.split(/[\s,|]+/).filter(Boolean)
   if (!items.length) throw new Error('A música não tem notas.')
   if (items.length > MAX_NOTES) throw new Error(`A música tem ${items.length} notas; o máximo é ${MAX_NOTES}.`)
@@ -81,7 +83,7 @@ export function parseSongs(text: string): Song[] {
 }
 
 // new limpa, cada + leva as notas que couberem, e tune N só toca se as N chegaram
-export function uploadCommands(song: Song): string[] {
+export function uploadCommands(song: Pick<Song, 'bpm' | 'notes'>): string[] {
   const notes = songNotes(song)
   const commands = ['new']
   let line = '+'
@@ -93,4 +95,35 @@ export function uploadCommands(song: Song): string[] {
     line += ` ${hz} ${ms}`
   }
   return [...commands, line, `tune ${notes.length}`]
+}
+
+// O som de um estado: um de fábrica (o número) ou a melodia, enviada como uma música e guardada com sound SLOT tune N
+export function soundCommands(slot: SoundSlot, sound: Sound): string[] {
+  if (typeof sound === 'number') return [`sound ${slot} ${sound}`]
+  const commands = uploadCommands(sound)
+  const n = songNotes(sound).length
+  if (n > SOUND_MAX) throw new Error(`A melodia tem ${n} notas; o som de um estado leva até ${SOUND_MAX}.`)
+  return [...commands.slice(0, -1), `sound ${slot} tune ${n}`]
+}
+
+// O teclado do painel grava o que foi tocado (midi, início e duração em ms) e isto vira notas no formato das músicas:
+// as durações vão para a semicolcheia mais próxima (no mínimo uma), e um intervalo de uma semicolcheia ou mais vira pausa.
+export interface Played {
+  midi: number
+  at: number
+  ms: number
+}
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+export const noteName = (midi: number) => `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`
+export function playedToNotes(played: Played[], bpm: number): string {
+  const beats = (ms: number) => Math.min(16, Math.round((ms * bpm) / 15_000) / 4) // em quartos de tempo, até 16 tempos
+  const items: string[] = []
+  let end = played[0]?.at ?? 0
+  for (const p of played) {
+    const rest = beats(p.at - end)
+    if (rest > 0) items.push(`R:${rest}`)
+    items.push(`${noteName(p.midi)}:${Math.max(0.25, beats(p.ms))}`)
+    end = p.at + p.ms
+  }
+  return items.join(' ')
 }

@@ -2,7 +2,7 @@
 // (zod, antes de gravar no MongoDB): os limites vêm de shared/songs.ts e shared/presets.ts.
 import { z } from 'zod'
 import { HEX_COLOR, MAX_PRESETS, type Preset } from './presets.ts'
-import { ANIMS } from './protocol.ts'
+import { ANIMS, SOUNDS, SOUND_MAX } from './protocol.ts'
 import { MAX_SONGS, songNotes, type Song } from './songs.ts'
 
 export const NAME_MAX = 60
@@ -41,6 +41,30 @@ const color = z
 const look = z.object({ anim: z.enum(ANIMS), a: color, b: color })
 export const looksSchema = z.object({ idle: look, thinking: look, done: look, question: look, error: look })
 
+// O som de um estado: um de fábrica (o número) ou uma melodia curta, conferida como as músicas
+const sound = z.union([
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(SOUNDS.length - 1),
+  z.object({ bpm: z.number().min(20).max(400), notes: z.string().max(500) }).superRefine((m, ctx) => {
+    try {
+      if (songNotes(m).length > SOUND_MAX) throw new Error(`O som de um estado leva até ${SOUND_MAX} notas.`)
+    } catch (e) {
+      ctx.addIssue({ code: 'custom', message: (e as Error).message })
+    }
+  }),
+])
+export const soundsSchema = z.object({
+  idle: sound,
+  thinking: sound,
+  done: sound,
+  question: sound,
+  error: sound,
+  here: sound,
+})
+
 export const presetSchema = z.object({
   name,
   vol: int(0, 100, 'O volume'),
@@ -49,6 +73,7 @@ export const presetSchema = z.object({
   top: color,
   bottom: color,
   looks: looksSchema.optional(),
+  sounds: soundsSchema.optional(),
 })
 
 export const songsBody = z.object({

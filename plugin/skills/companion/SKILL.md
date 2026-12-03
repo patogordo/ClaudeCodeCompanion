@@ -1,6 +1,6 @@
 ---
 name: companion
-description: Controla o Claude Code Companion, o mascote do Claude Code de mesa, com olhos de LED, ligado pelo cabo USB ou por Bluetooth. Muda a cor dos olhos e a cor e a animação de cada estado, toca os sons de pronto e de erro, ajusta volume e brilho, mostra bateria e superpoderes, e desliga. Use quando a pessoa pedir algo ao Companion ou ao robô ("deixa os olhos azuis", "abaixa o volume do companion", "quanto tem de bateria?", "desliga o robô").
+description: Controla o Claude Code Companion, o mascote do Claude Code de mesa, com olhos de LED, ligado pelo cabo USB ou por Bluetooth. Muda a cor dos olhos, a cor, a animação e o som de cada estado, toca os sons de pronto e de erro, ajusta volume e brilho, mostra bateria e superpoderes, e desliga. Use quando a pessoa pedir algo ao Companion ou ao robô ("deixa os olhos azuis", "abaixa o volume do companion", "quanto tem de bateria?", "desliga o robô").
 allowed-tools: Bash(companion *)
 ---
 
@@ -21,6 +21,8 @@ Os hooks do plugin já mudam os olhos sozinhos a cada passo; use esta skill só 
 | Uma cor em cima e outra embaixo, nos dois olhos (hex, até o próximo estado) | `companion send color ff6a00 2b6bff` |
 | Mudar a cor e a animação de um estado, guardadas no Companion: 0 apagado, 1 fixo, 2 pulsar, 3 alternar (entre as duas cores), 4 piscar | `companion send look done 2 00ff00` |
 | Voltar um estado ao de fábrica | `companion send look done reset` |
+| Mudar o som de um estado ou do lembrete (`here`), guardado no Companion: 0 silêncio, 1 pronto, 2 erro, 3 dúvida, 4 risadinha, 5 bipe, 6 ligar, 7 desligar | `companion send sound done 4` |
+| Voltar o som ao de fábrica | `companion send sound done reset` |
 | Tocar música: 1 Korobeiniki, 2 Ode à Alegria, 3 Für Elise, 4 Parabéns a Você, 5 Brilha, Brilha Estrelinha, 6 Jingle Bells, 7 Frère Jacques, 8 Pequena Serenata Noturna, 9 Quinta Sinfonia, 10 When the Saints, 11 Marcha Nupcial, 12 We are Charlie Kirk, 13 Zelda's Lullaby, 14 Epona's Song, 15 Saria's Song, 16 Sun's Song, 17 Song of Time, 18 Song of Storms, 19 Minuet of Forest, 20 Bolero of Fire, 21 Serenade of Water, 22 Nocturne of Shadow, 23 Requiem of Spirit, 24 Prelude of Light, 25 Meu Amigo Totoro, 26 Sanpo (Totoro), 27 O Caminho do Vento (Totoro), 28 Merry-Go-Round of Life (O Castelo Animado), 29 Always With Me (A Viagem de Chihiro), 30 Carrying You (O Castelo no Céu), 31 Princesa Mononoke, 32 Ashitaka e San (Princesa Mononoke), 33 A Town with an Ocean View (Kiki), 34 Réquiem de Nausicaä | `companion send music 2` |
 | Desligar (liga de novo segurando o botão por 1 s) | `companion send off` |
 

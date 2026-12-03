@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Suas músicas: o prompt para a IA, colar a resposta, tocar (as notas vão ao firmware pelos comandos new, + e tune),
+// Suas músicas: o prompt para a IA, colar a resposta, compor no teclado, tocar (as notas vão ao firmware pelos comandos new, + e tune),
 // apagar e o backup em JSON. Sem conta, no navegador; com conta, na nuvem (useLibrary).
-import { MAX_SONGS, SONG_PROMPT, parseSongs, uploadCommands, type Song } from '#shared/songs'
+import { MAX_NOTES, MAX_SONGS, SONG_PROMPT, parseSongs, uploadCommands, type Song } from '#shared/songs'
+import { songSchema } from '#shared/library'
 
 const { ready, send } = useCompanion()
 const { songs, cloud, save, remove } = useLibrary()
@@ -40,6 +41,21 @@ async function copyPrompt() {
 
 async function addPasted() {
   if (await run(() => save('songs', parseSongs(pasted.value)), 'Música salva.')) pasted.value = ''
+}
+
+// Composta no teclado: o mesmo songSchema da biblioteca confere antes de salvar
+const composed = ref({ bpm: 120, notes: '' })
+const composedName = ref('')
+async function saveComposed() {
+  const parsed = songSchema.safeParse({ name: composedName.value, ...composed.value })
+  if (!parsed.success) {
+    notice.value = parsed.error.issues[0]?.message ?? 'Confira o nome e as notas.'
+    return
+  }
+  if (await run(() => save('songs', [parsed.data]), `"${parsed.data.name}" salva.`)) {
+    composedName.value = ''
+    composed.value = { bpm: 120, notes: '' }
+  }
 }
 
 async function playSong(song: Song) {
@@ -122,6 +138,24 @@ async function restoreBackup(event: Event) {
         </div>
       </li>
     </ol>
+
+    <details class="mt-6 rounded-2xl border border-line bg-raised p-4">
+      <summary class="flex min-h-11 cursor-pointer items-center font-semibold">Ou componha no teclado</summary>
+      <p class="mt-2 text-sm text-body">
+        Clique em Gravar e toque: o que você tocar vira notas, até {{ MAX_NOTES }} contando as pausas. Dê um nome e
+        salve.
+      </p>
+      <PianoKeyboard v-model="composed" class="mt-3" :max="MAX_NOTES" />
+      <form class="mt-4 flex flex-wrap items-end gap-2" novalidate @submit.prevent="saveComposed">
+        <div class="min-w-0 flex-1 basis-48">
+          <label class="label" for="composed-name">Nome</label>
+          <input id="composed-name" v-model="composedName" class="input" maxlength="60" autocomplete="off" />
+        </div>
+        <button type="submit" class="btn-primary" :disabled="!composed.notes || !composedName.trim()">
+          Salvar a música
+        </button>
+      </form>
+    </details>
 
     <div class="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-5">
       <button type="button" class="btn-ghost" :disabled="!songs.length" @click="downloadBackup">

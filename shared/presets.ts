@@ -1,7 +1,9 @@
 // Presets: um jeito do Companion salvo com nome (volume, brilho, olhos invertidos, as duas cores de brincadeira e, a
-// partir do firmware 1.3.0, a cor e a animação de cada estado).
+// partir do firmware 1.3.0, a cor e a animação de cada estado; do 1.4.0, o som de cada estado).
 // Sem conta, ficam no localStorage; com conta, no MongoDB. Aplicar manda os comandos de sempre (docs/protocolo.md).
+import { soundCommands } from './songs.ts'
 import {
+  SOUND_SLOTS,
   STATES,
   brightnessCommand,
   colorCommand,
@@ -9,6 +11,8 @@ import {
   lookCommand,
   volumeCommand,
   type Look,
+  type Sound,
+  type SoundSlot,
   type State,
 } from './protocol.ts'
 
@@ -20,6 +24,7 @@ export interface Preset {
   top: string // '#rrggbb', pupila de cima
   bottom: string // '#rrggbb', pupila de baixo
   looks?: Record<State, Look> // presets antigos não têm
+  sounds?: Record<SoundSlot, Sound> // nem estes
 }
 
 export const MAX_PRESETS = 30
@@ -31,5 +36,6 @@ export const presetCommands = (p: Preset): string[] => [
   volumeCommand(p.vol),
   brightnessCommand(p.bri),
   ...(p.looks ? STATES.map(s => lookCommand(s, p.looks![s])) : []),
+  ...(p.sounds ? SOUND_SLOTS.flatMap(s => soundCommands(s, p.sounds![s])) : []),
   colorCommand(p.top, p.bottom),
 ]

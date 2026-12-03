@@ -20,6 +20,11 @@ import {
   isDefaultLook,
   lookCommand,
   lookResetCommand,
+  SOUNDS,
+  SOUND_MAX,
+  SOUND_SLOTS,
+  DEFAULT_SOUNDS,
+  soundResetCommand,
 } from '../shared/protocol.ts'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -135,4 +140,13 @@ test('as cores de fábrica do portal são as do firmware', () => {
     ],
     ['YELLOW', 'ORANGE', 'GREEN', 'BLUE', 'RED'].map(rgb),
   )
+})
+
+test('os sons dos estados batem com o firmware: lugares, sons de fábrica e limite', () => {
+  assert.ok(firmware.includes(`{${SOUND_SLOTS.map(s => `"${s}"`).join(', ')}}`), 'SLOT_NAMES do firmware')
+  const list = firmware.match(/SOUNDS\[\] = \{([^}]*)\}/)![1]!
+  assert.equal(list.split(',').length, SOUNDS.length)
+  assert.ok(firmware.includes(`DEFAULT_SOUNDS[SLOT_COUNT] = {${SOUND_SLOTS.map(s => DEFAULT_SOUNDS[s]).join(', ')}}`))
+  assert.ok(firmware.includes(`const int SOUND_MAX = ${SOUND_MAX};`))
+  assert.equal(soundResetCommand('here'), 'sound here reset')
 })

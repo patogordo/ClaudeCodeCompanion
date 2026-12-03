@@ -1,14 +1,15 @@
 <script setup lang="ts">
-// Presets: volume, brilho, olhos invertidos, as duas cores de brincadeira e as cores e animações dos estados, salvos
-// com nome. Aplicar manda os comandos ao Companion (presetCommands). Sem conta, no navegador; com conta, na nuvem (useLibrary).
+// Presets: volume, brilho, olhos invertidos, as duas cores de brincadeira e as cores, animações e sons dos estados,
+// salvos com nome. Aplicar manda os comandos ao Companion (presetCommands). Sem conta, no navegador; com conta, na nuvem (useLibrary).
 import { MAX_PRESETS, presetCommands, type Preset } from '#shared/presets'
 import { presetSchema } from '#shared/library'
-import type { Look, State } from '#shared/protocol'
+import type { Look, Sound, SoundSlot, State } from '#shared/protocol'
 import { masks } from '~/utils/masks'
 
 const top = defineModel<string>('top', { required: true })
 const bottom = defineModel<string>('bottom', { required: true })
 const looks = defineModel<Record<State, Look>>('looks', { required: true })
+const sounds = defineModel<Record<SoundSlot, Sound>>('sounds', { required: true })
 const notice = defineModel<string>('notice', { required: true })
 const { ready, send, volume, brightness, status } = useCompanion()
 const { presets, cloud, save, remove } = useLibrary()
@@ -50,6 +51,7 @@ async function submit() {
     top: form.top,
     bottom: form.bottom,
     looks: looks.value,
+    sounds: sounds.value,
   })
   if (!parsed.success) {
     formError.value = parsed.error.issues[0]?.message ?? 'Confira os campos.'
@@ -71,6 +73,7 @@ async function apply(p: Preset) {
   top.value = p.top
   bottom.value = p.bottom
   if (p.looks) looks.value = JSON.parse(JSON.stringify(p.looks)) // uma cópia: mexer no painel não muda o preset
+  if (p.sounds) sounds.value = JSON.parse(JSON.stringify(p.sounds))
   await send(...presetCommands(p))
   notice.value = `Preset "${p.name}" aplicado.`
 }
@@ -101,7 +104,8 @@ const flipText = (flip: number) => ['', 'olho esquerdo invertido', 'olho direito
             <p class="truncate font-semibold">{{ p.name }}</p>
             <p class="text-sm text-muted">
               Volume {{ p.vol }} · brilho {{ p.bri }}<template v-if="p.flip"> · {{ flipText(p.flip) }}</template
-              ><template v-if="p.looks"> · cores dos estados</template>
+              ><template v-if="p.looks"> · cores dos estados</template
+              ><template v-if="p.sounds"> · sons dos estados</template>
             </p>
           </div>
         </div>
@@ -133,7 +137,7 @@ const flipText = (flip: number) => ['', 'olho esquerdo invertido', 'olho direito
     <BaseModal
       v-model:open="formOpen"
       title="Salvar um preset"
-      description="Começa com o que está no Companion agora e leva as cores e animações dos estados do painel."
+      description="Começa com o que está no Companion agora e leva as cores, animações e sons dos estados do painel."
     >
       <form class="grid gap-4" novalidate @submit.prevent="submit">
         <div>
