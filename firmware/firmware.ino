@@ -384,7 +384,7 @@ void handle(String cmd) {
     eyeTestEnd = millis() + 2000;
   } else if (name == "color") {  // color RRGGBB RRGGBB: cima e embaixo, nos dois olhos, até o próximo estado
     char *end;
-    custom[0] = strtoul(cmd.c_str() + 6, &end, 16);
+    custom[0] = strtoul(cmd.length() > 6 ? cmd.c_str() + 6 : "", &end, 16);  // "color" sozinho não lê além do fim
     custom[1] = strtoul(end, nullptr, 16);
     showCustom = true;
     return;
