@@ -125,10 +125,13 @@ async function connect() {
 }
 
 // Sem clique, o Web Bluetooth só alcança um Companion já permitido (getDevices, que nem todo navegador tem) e só
-// depois de vê-lo anunciando. false: não dá para tentar sozinho
-async function connectKnownBle(): Promise<boolean> {
+// depois de vê-lo anunciando
+async function knownBle(): Promise<BluetoothDevice | null> {
   const [known] = (await navigator.bluetooth?.getDevices?.().catch(() => [])) ?? []
-  if (!known?.watchAdvertisements) return false
+  return known?.watchAdvertisements ? known : null
+}
+
+async function connectKnownBle(known: BluetoothDevice) {
   start('ble')
   const stop = new AbortController()
   try {
@@ -143,7 +146,6 @@ async function connectKnownBle(): Promise<boolean> {
     stop.abort()
     if (conn.value === 'connecting') conn.value = 'failed'
   }
-  return true
 }
 
 async function attach(d: BluetoothDevice) {
@@ -245,19 +247,19 @@ async function autoConnect() {
   cancelled = false
   const last = localStorage.getItem(VIA_KEY) as Via | null
   const d = devices.value.find(x => x.id === remoteId.value)
-  for (const v of autoPlan(last, !!d)) {
+  const ble = last === 'ble' ? await knownBle() : null
+  const plan = autoPlan(last, !!d, !!ble)
+  hint.value = last === 'ble' && !ble ? 'ble' : null // sem getDevices, o Bluetooth precisa do clique
+  for (const v of plan) {
     if (cancelled) return
-    if (v === 'ble' && !(await connectKnownBle())) {
-      hint.value = 'ble' // o navegador precisa do clique
-      return
-    }
+    if (v === 'ble') await connectKnownBle(ble!)
     if (v === 'bridge') await connectBridge()
     if (v === 'internet') await connectRemote(d!)
     if (via.value) return // conectou
   }
-  if (cancelled || !last) return
+  if (cancelled || !last || !plan.length) return
   conn.value = 'idle' // o erro de uma tentativa automática não aparece
-  autoNote.value = `Não conectou automaticamente ${VIA_TEXT[last]}. Escolha como conectar.`
+  autoNote.value = `Não conectou automaticamente ${VIA_TEXT[plan[0]!]}. Escolha como conectar.`
   hint.value = last
 }
 

@@ -15,6 +15,12 @@ test('tenta o último jeito e cai para a internet só com Companion na conta', (
   assert.deepEqual(autoPlan('internet', false), [])
 })
 
+test('Bluetooth sem getDevices (Chrome do Android): só a internet, se a conta tiver Companion', () => {
+  assert.deepEqual(autoPlan('ble', true, false), ['internet'])
+  assert.deepEqual(autoPlan('ble', false, false), [])
+  assert.deepEqual(autoPlan('bridge', true, false), ['bridge', 'internet'])
+})
+
 test('o Companion da internet é o último usado, senão o primeiro', () => {
   const ds = [{ id: 'a' }, { id: 'b' }]
   assert.equal(pickDevice(ds, 'b')?.id, 'b')

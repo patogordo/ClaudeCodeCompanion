@@ -62,7 +62,10 @@ status a cada 10 s só com a aba visível.
 O painel lembra, neste navegador, o último jeito que conectou (e o Companion da internet) e, ao abrir, tenta esse
 jeito uma vez sozinho, caindo para a internet se a conta tiver um Companion (`app/utils/autoConnect.ts`). Não deu:
 mostra uma mensagem calma e destaca o botão, sem novas tentativas. O Bluetooth só reconecta sozinho em navegador com
-`getDevices` (no Chrome, ainda atrás de uma flag); nos outros, o botão fica em destaque esperando o clique. Formato das mensagens em `docs/protocolo.md`.
+`getDevices` (no Chrome, ainda atrás de uma flag); nos outros, tenta só a internet (se a conta tiver um Companion) e, sem ela, o botão
+do Bluetooth fica em destaque esperando o clique.
+
+Formato das mensagens em `docs/protocolo.md`.
 
 O mesmo vale para o Claude: em Claude (app do celular ou claude.ai) → Configurações → Conectores → Adicionar conector
 personalizado, cole `https://companion.imrocha.dev/api/mcp`. O Claude registra o cliente sozinho (registro dinâmico),
