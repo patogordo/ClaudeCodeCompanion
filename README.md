@@ -20,8 +20,10 @@ para tirar os olhos da tela e ainda saber a hora de voltar.
 > [issue](https://github.com/patogordo/ClaudeCodeCompanion/issues), e eu removo.
 
 <p align="center">
-  <img src="docs/screenshots/portal.png" alt="Portal do Companion, com os olhos no estado Pensando e os controles de volume e brilho" width="560">
+  <img src="docs/screenshots/site.png" alt="A página inicial do site, com o mascote de olhos laranja no estado Pensando" width="720">
 </p>
+
+<!-- GIF do Companion de verdade mudando de cor: docs/screenshots/companion.gif, quando houver -->
 
 ## Os estados
 
@@ -41,7 +43,7 @@ com uma escala subindo; ao desligar, acendem em branco, a pálpebra fecha de cim
 ```
 Claude Code ── hooks ──► companion send … ── UDP ──► ponte (USB ou BLE) ──┐
                                                                           ├──► Companion (XIAO ESP32-C3)
-Portal no navegador ───────────── Web Bluetooth ──────────────────────────┘
+Painel no navegador ───────────── Web Bluetooth ──────────────────────────┘
 ```
 
 - **Firmware** (`firmware/`): Seeed XIAO ESP32-C3, dois LEDs atrás de cada olho, buzzer, botão e bateria que carrega
@@ -51,9 +53,10 @@ Portal no navegador ───────────── Web Bluetooth ──
   ponte em Python que segura uma conexão só para todas as sessões: pelo cabo USB, se estiver ligado ao computador,
   senão por Bluetooth (bleak). Tem também uma skill: peça ao Claude
   "abaixa o volume do companion" ou "quanto tem de bateria?".
-- **Portal** (`app/`): página que conecta pelo Web Bluetooth e mostra os olhos ao vivo, a bateria e os superpoderes;
-  ajusta volume e brilho, testa os estados, toca músicas (inclusive as que você pedir a uma IA) e desliga. Funciona ao
-  mesmo tempo que o plugin.
+- **Site** (`app/`, `server/`): a página do projeto e o painel, que conecta pelo Web Bluetooth (ou pela ponte do
+  plugin) e mostra os olhos ao vivo, a bateria e os superpoderes; ajusta volume e brilho, testa os estados, toca
+  músicas (inclusive as que você pedir a uma IA), guarda presets e desliga. Funciona ao mesmo tempo que o plugin. Com
+  uma conta (opcional), suas músicas e presets ficam na nuvem.
 
 O protocolo (UUIDs, comandos, status) está em [`docs/protocolo.md`](docs/protocolo.md).
 
@@ -131,22 +134,49 @@ estiver ligado ao computador, ou pelo Bluetooth, ligado perto dele. Ligar o cabo
 Se algo não acender: `~/.cache/claude-companion/bridge.log` diz o que a ponte está vendo, e `companion status` (pelo
 Claude, com a skill) mostra se o Companion está conectado.
 
-## Portal
+## Site
+
+<p align="center"><img src="docs/screenshots/painel.png" alt="O painel no modo escuro: o mascote, os botões de conexão e os controles dos olhos" width="720"></p>
+
+Em [companion.imrocha.dev](https://companion.imrocha.dev): a página do projeto em `/` e o painel em `/painel`. Use o
+Chrome ou o Edge, no computador ou no Android, para o Bluetooth: Safari, Firefox e iPhone não têm Web Bluetooth. Pela
+ponte, qualquer navegador serve. Dá para instalar como app (PWA).
+
+**Conectar pela ponte:** com a ponte do plugin rodando (o Claude Code aberto com o plugin, ou
+`plugin/bin/companion bridge`), o painel fala com ela em `http://localhost:47321`. É assim que ele alcança o simulador
+do Wokwi (`COMPANION_SIM=localhost:4000 plugin/bin/companion bridge`). O Chrome pode pedir permissão para o site
+acessar a rede local.
+
+**Contas:** opcionais, com e-mail e senha, Google, GitHub ou passkey (Better Auth e MongoDB). Sem conta, suas músicas e
+presets ficam no navegador; ao entrar, eles vão para a conta, sem duplicar.
+
+### Rodar local
+
+Precisa do Node 22.18+, do pnpm e do Docker (para o MongoDB e a caixa de e-mails de teste).
 
 ```bash
 pnpm install
-pnpm dev        # http://localhost:3500
+docker compose up -d   # MongoDB (27031) e smtp4dev (e-mails em http://localhost:7851)
+cp .env.example .env   # preencha o BETTER_AUTH_SECRET: openssl rand -base64 32
+pnpm db:push           # cria os índices
+pnpm dev               # http://localhost:3500
 ```
 
-Use o Chrome ou o Edge, no computador ou no Android: Safari, Firefox e iPhone não têm Web Bluetooth.
+Sem o banco, o painel abre e conecta ao Companion do mesmo jeito; só a conta fica fora do ar.
 
-**Conectar pela ponte:** com a ponte do plugin rodando (o Claude Code aberto com o plugin, ou
-`plugin/bin/companion bridge`), o portal fala com ela em `http://localhost:47321`. É assim que ele alcança o simulador
-do Wokwi (`COMPANION_SIM=localhost:4000 plugin/bin/companion bridge`), e funciona em qualquer navegador. O Chrome pode
-pedir permissão para o site acessar a rede local. O portal está
-publicado em [companion.imrocha.dev](https://companion.imrocha.dev), na Vercel; o workflow
-`.github/workflows/pages.yml` roda formatação, tipos e testes em todo push. Em outro lugar, `pnpm generate` gera um site
-estático em `.output/public`, que precisa de HTTPS (o Web Bluetooth exige) e de entrar no `PORTAL_ORIGINS` da ponte.
+### Variáveis e deploy
+
+As variáveis estão no [`.env.example`](.env.example) e explicadas em [`docs/site.md`](docs/site.md): `DATABASE_URL`,
+`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NUXT_SITE_URL`, `NUXT_TRUST_PROXY`, `GOOGLE_CLIENT_ID/SECRET`,
+`GITHUB_CLIENT_ID/SECRET` e `MAIL_HOST/PORT/USERNAME/PASSWORD/FROM`. Retornos do OAuth:
+
+- `https://companion.imrocha.dev/api/auth/callback/google` e `https://companion.imrocha.dev/api/auth/callback/github`
+- `http://localhost:3500/api/auth/callback/google` e `http://localhost:3500/api/auth/callback/github` (local)
+
+O site está na Vercel, que publica a cada push na `main`. O workflow `.github/workflows/ci.yml` confere formatação,
+tipos, testes e build em todo push. Antes do primeiro deploy com contas, rode `pnpm db:push:prod` (lê o
+`.env.production`). Em outro servidor, `pnpm build` gera `.output/server/index.mjs`; precisa de HTTPS (o Web Bluetooth
+e as passkeys exigem) e de entrar no `PORTAL_ORIGINS` da ponte.
 
 ## Onde fica cada coisa
 
@@ -156,13 +186,16 @@ estático em `.output/public`, que precisa de HTTPS (o Web Bluetooth exige) e de
 | `firmware/diagram.json`, `wokwi.toml`, `test.scenario.yaml` | Circuito, configuração e teste do Wokwi |
 | `plugin/` | Plugin do Claude Code: `hooks/hooks.json`, a ponte `bin/companion` e a skill `skills/companion` |
 | `.claude-plugin/marketplace.json` | Marketplace local, para instalar o plugin desta pasta |
-| `app/app.vue` | O portal |
-| `shared/protocol.ts` | UUIDs, estados e validação do status, usados pelo portal e pelos testes |
-| `shared/songs.ts` | Suas músicas: o prompt para a IA, a validação e os comandos de envio |
-| `tests/` | Confere que firmware, plugin e portal falam o mesmo protocolo |
+| `app/pages/` | As páginas do site: início, painel, entrar, conta, senha nova, privacidade e termos |
+| `app/composables/` | A conexão com o Companion (`useCompanion`), a biblioteca (`useLibrary`), a conta e o voltar que fecha modais |
+| `server/` | API: contas (Better Auth), biblioteca no MongoDB, e-mails, segurança |
+| `shared/protocol.ts` | UUIDs, estados e validação do status, usados pelo site e pelos testes |
+| `shared/songs.ts`, `shared/presets.ts`, `shared/library.ts` | Suas músicas e presets: o prompt para a IA, a validação (também no servidor) e os comandos |
+| `tests/` | Confere que firmware, plugin e site falam o mesmo protocolo, e a validação da biblioteca |
+| `scripts/` | `db-push.ts` (índices do MongoDB) e `icons.mjs` (ícones a partir do logo) |
 | `3d/` | STL do corpo para imprimir e o `gerar.py`, que gera os STL |
-| `docs/` | Hardware, energia, impressão 3D, protocolo e capturas de tela |
-| `public/` | Logo e ícones |
+| `docs/` | Hardware, energia, impressão 3D, protocolo, o site e capturas de tela |
+| `public/` | Logo, ícones, imagens, manifest e service worker do PWA |
 
 ## Licença
 

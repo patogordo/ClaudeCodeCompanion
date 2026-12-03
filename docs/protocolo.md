@@ -16,7 +16,7 @@ batem e que os hooks só mandam comandos que existem.
 - Um comando por escrita, em UTF-8, com até 31 bytes.
 - A notificação do status só avisa que algo mudou: leia o valor para ter o JSON inteiro. A notificação é cortada no MTU
   (20 bytes no mínimo), e a leitura não.
-- O Companion continua anunciando depois de conectar, então a ponte do plugin e o portal ficam conectados ao mesmo
+- O Companion continua anunciando depois de conectar, então a ponte do plugin e o painel do site ficam conectados ao mesmo
   tempo.
 - Não há pareamento: quem estiver no alcance do Bluetooth consegue mudar os olhos ou desligar o Companion. Nada do
   Claude passa por aqui além do estado (nem prompt, nem código).
@@ -66,7 +66,7 @@ Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: .
 | `mv` | Tensão da bateria em mV |
 | `i2c` | Endereços (decimal) encontrados no boot no superpoder das costas |
 
-O portal confere cada campo em `parseStatus` (`shared/protocol.ts`) antes de mostrar.
+O site confere cada campo em `parseStatus` (`shared/protocol.ts`) antes de mostrar.
 
 ## Quando o plugin manda cada estado
 
@@ -97,8 +97,8 @@ A conexão é pela serial da USB quando o Companion está no cabo, senão pelo B
 placa recebe esse `status` uma vez e é deixada em paz até ser desligada. Conectada pelo BLE, a ponte troca para o cabo
 assim que ele aparece; sem o cabo, volta ao BLE.
 
-A ponte também atende HTTP na mesma porta (TCP), para o portal, que não fala UDP: `GET /status` devolve o JSON e
-`POST /send`, com o comando no corpo, manda o comando. Só o portal local (`http://localhost:*`) e o publicado
+A ponte também atende HTTP na mesma porta (TCP), para o painel do site, que não fala UDP: `GET /status` devolve o JSON e
+`POST /send`, com o comando no corpo, manda o comando. Só o site local (`http://localhost:*`) e o publicado
 (`https://companion.imrocha.dev` e `https://patogordo.github.io`) passam no CORS; outra origem recebe 403.
 
 Com `COMPANION_SIM=localhost:4000` no ambiente, a ponte fala com o firmware rodando no Wokwi em vez do Bluetooth: manda

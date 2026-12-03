@@ -45,7 +45,7 @@ não cabem juntos nem numa mesa de 250 mm.
   "terracota", "coral" ou "laranja queimado" fosco; laranja vivo demais fica parecendo cone de trânsito.
 - **Difusores:** PLA **branco**, não o "natural" translúcido. Apagado, o olho fica branco, como você quer; aceso, o
   branco espalha a luz por igual. O difusor é oco, com 0,6 mm na frente (3 camadas) e 1,2 mm nos lados, então a luz
-  passa de sobra. Se achar fraco, aumente o brilho no portal; se der para ver os dois LEDs como pontos, aumente `SKIN`
+  passa de sobra. Se achar fraco, aumente o brilho no painel; se der para ver os dois LEDs como pontos, aumente `SKIN`
   no `gerar.py`.
 - **Com impressora multicor** (AMS ou troca de filamento na camada), dá para imprimir os olhos brancos junto com o
   rosto, sem os difusores avulsos.
