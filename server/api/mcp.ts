@@ -1,5 +1,13 @@
 import { requireMcpAuth } from '@better-auth/mcp'
-import { SONGS, STATES, colorCommand, brightnessCommand, musicCommand, volumeCommand } from '#shared/protocol'
+import {
+  SONGS,
+  STATES,
+  colorCommand,
+  brightnessCommand,
+  musicCommand,
+  remindCommand,
+  volumeCommand,
+} from '#shared/protocol'
 import { uploadCommands } from '#shared/songs'
 
 // Servidor MCP (Streamable HTTP, só POST e respostas em JSON, sem sessão) para o conector do Claude: o app do celular
@@ -44,6 +52,17 @@ const TOOLS = [
     description: 'Brilho dos olhos de 5 a 100.',
     properties: { valor: { type: 'integer', minimum: 5, maximum: 100 }, companion },
     required: ['valor'],
+  },
+  {
+    name: 'lembrete',
+    description:
+      'De quanto em quanto tempo a risadinha "estou aqui" toca com o Companion parado em pronto, dúvida ou erro, e quantas vezes (0 desliga). Precisa do firmware 1.6.0.',
+    properties: {
+      minutos: { type: 'integer', minimum: 1, maximum: 60 },
+      vezes: { type: 'integer', minimum: 0, maximum: 10 },
+      companion,
+    },
+    required: ['minutos', 'vezes'],
   },
   {
     name: 'tocar_musica',
@@ -115,6 +134,13 @@ async function run(userId: string, tool: string, args: Args): Promise<string> {
       return send([volumeCommand(int(args.valor, 0, 100))], `volume ${args.valor}.`)
     case 'brilho':
       return send([brightnessCommand(int(args.valor, 5, 100))], `brilho ${args.valor}.`)
+    case 'lembrete': {
+      const r = { min: int(args.minutos, 1, 60), times: int(args.vezes, 0, 10) }
+      return send(
+        [remindCommand(r)],
+        r.times ? `risadinha a cada ${r.min} min, até ${r.times}x.` : 'risadinha desligada.',
+      )
+    }
     case 'tocar_musica': {
       const name = plain(String(args.nome ?? ''))
       const builtIn = SONGS.findIndex(s => plain(s) === name)

@@ -178,6 +178,7 @@ Depois, dentro do Claude Code, `/mcp` → `companion` → entrar.
 | `mudar_estado`      | "põe o Companion pensando"                              |
 | `cor_dos_olhos`     | "deixa os olhos do Companion verdes"                    |
 | `volume`, `brilho`  | "abaixa o volume do Companion", "brilho no máximo"      |
+| `lembrete`          | "risadinha a cada 5 min, só 2 vezes"                    |
 | `tocar_musica`      | "toca Zelda's Lullaby no Companion" (ou uma das suas)   |
 | `desligar`          | "desliga o Companion"                                   |
 

@@ -3,6 +3,8 @@
 // copiada de uma música salva. Aplicar manda ao Companion, que guarda na flash (firmware 1.4.0 ou mais novo).
 import {
   DEFAULT_SOUNDS,
+  REMIND_DEFAULT,
+  remindCommand,
   SOUNDS,
   SOUND_MAX,
   SOUND_SLOTS,
@@ -12,11 +14,35 @@ import {
   type SoundSlot,
 } from '#shared/protocol'
 import { songNotes, soundCommands } from '#shared/songs'
+import { masks } from '~/utils/masks'
 
 const sounds = defineModel<Record<SoundSlot, Sound>>({ required: true })
-const { ready, send } = useCompanion()
+const { ready, send, status } = useCompanion()
 const { songs } = useLibrary()
 const notice = ref('')
+// De quanto em quanto tempo a risadinha toca e quantas vezes; vem do status (firmware 1.6.0 ou mais novo)
+const remind = ref({ ...REMIND_DEFAULT })
+watch(
+  () => status.value?.remind,
+  r => r && (remind.value = { ...r }),
+  { immediate: true },
+)
+const remindOk = computed(() => {
+  const { min, times } = remind.value
+  return Number.isInteger(min) && min >= 1 && min <= 60 && Number.isInteger(times) && times >= 0 && times <= 10
+})
+
+async function applyRemind() {
+  try {
+    await send(remindCommand(remind.value))
+    notice.value =
+      remind.value.times === 0
+        ? 'Lembrete desligado no Companion.'
+        : `Lembrete: a cada ${remind.value.min} min, até ${remind.value.times} ${remind.value.times === 1 ? 'vez' : 'vezes'}.`
+  } catch (e) {
+    notice.value = (e as Error).message
+  }
+}
 
 const isDefault = (s: SoundSlot) => JSON.stringify(sounds.value[s]) === JSON.stringify(DEFAULT_SOUNDS[s])
 const summary = (s: SoundSlot) => {
@@ -109,6 +135,42 @@ async function reset(s: SoundSlot) {
           </button>
           <button type="button" class="btn-ghost" :disabled="isDefault(s)" @click="reset(s)">Restaurar padrão</button>
         </div>
+        <form v-if="s === 'here'" class="mt-4 border-t border-line pt-4" @submit.prevent="applyRemind">
+          <p class="text-sm text-body">
+            Parado em pronto, dúvida ou erro, o Companion dá a risadinha de tempos em tempos. 0 vezes desliga.
+          </p>
+          <p v-if="ready && !status?.remind" class="note mt-2">
+            Este firmware ({{ status?.fw }}) toca a cada 2 min, até 3 vezes: grave a versão 1.6.0 ou mais nova para
+            mudar.
+          </p>
+          <div class="mt-3 grid grid-cols-2 gap-3">
+            <div>
+              <label class="label" for="remind-min">A cada (1 a 60 min)</label>
+              <input
+                id="remind-min"
+                v-model.number="remind.min"
+                v-maska="masks.count"
+                class="input"
+                inputmode="numeric"
+                autocomplete="off"
+              />
+            </div>
+            <div>
+              <label class="label" for="remind-times">Quantas vezes (0 a 10)</label>
+              <input
+                id="remind-times"
+                v-model.number="remind.times"
+                v-maska="masks.count"
+                class="input"
+                inputmode="numeric"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary mt-3" :disabled="!ready || !status?.remind || !remindOk">
+            Aplicar lembrete
+          </button>
+        </form>
       </li>
     </ul>
   </div>

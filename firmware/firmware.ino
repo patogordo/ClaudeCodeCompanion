@@ -14,7 +14,7 @@
 #include <esp_sleep.h>
 #include <mbedtls/md.h>
 
-#define FW_VERSION "1.5.0"
+#define FW_VERSION "1.6.0"
 #define BLE_NAME "Claude Companion"
 #define SERVICE_UUID "5d1e0000-23fd-4dbe-89ca-ba268b36c947"
 #define COMMAND_UUID "5d1e0001-23fd-4dbe-89ca-ba268b36c947"
@@ -76,8 +76,10 @@ const uint8_t DEFAULT_SOUNDS[SLOT_COUNT] = {0, 0, 1, 3, 2, 4};
 const int SOUND_MAX = 24;  // SOUND_MAX em shared/protocol.ts (há teste)
 Note melodies[SLOT_COUNT][SOUND_MAX + 1];
 const Note *sounds[SLOT_COUNT];
-const uint32_t REMIND_MS = 2 * 60 * 1000;  // a cada 2 min parado em pronto, dúvida ou erro
-const int REMIND_MAX = 3;                  // e só 3 vezes, para não incomodar quem saiu da mesa
+// A risadinha: a cada remindMin minutos parado em pronto, dúvida ou erro, e só remindMax vezes, para não incomodar
+// quem saiu da mesa. O comando remind muda e guarda na flash; REMIND_DEFAULT em shared/protocol.ts (há teste).
+const uint8_t REMIND_DEFAULT_MIN = 2, REMIND_DEFAULT_MAX = 3;
+uint8_t remindMin = REMIND_DEFAULT_MIN, remindMax = REMIND_DEFAULT_MAX;
 const Rgb PARTY[] = {RED, ORANGE, GREEN, BLUE, {190, 0, 255}, WHITE};
 #include "songs.h"
 
@@ -323,9 +325,9 @@ String statusJson(bool local = true) {
   char buf[320];
   int n = snprintf(buf, sizeof buf,
                    "{\"fw\":\"%s\",\"state\":\"%s\",\"vol\":%d,\"bri\":%d,\"flip\":%d,\"bat\":%d,\"mv\":%d,\"i2c\":[],"
-                   "\"net\":\"%s\",\"rssi\":%d,\"id\":\"%s\"",
+                   "\"net\":\"%s\",\"rssi\":%d,\"id\":\"%s\",\"remind\":[%d,%d]",
                    FW_VERSION, STATE_NAMES[state], volume, brightness, flip, batteryPct, batteryMv, NET_NAMES[netState],
-                   netState == NET_OFF ? 0 : rssi, deviceId);
+                   netState == NET_OFF ? 0 : rssi, deviceId, remindMin, remindMax);
   snprintf(buf + n, sizeof buf - n, key[0] ? ",\"key\":\"%s\"}" : "}", key);
   return buf;
 }
@@ -551,6 +553,19 @@ void handle(String cmd) {
       Serial.printf("sound inválido: %s\n", cmd.c_str());
     }
     return;
+  } else if (name == "remind") {  // remind MIN VEZES (1 a 60 min, 0 a 10 vezes; 0 desliga) ou remind reset: na flash
+    int m = -1, v = -1;
+    if (cmd == "remind reset") {
+      m = REMIND_DEFAULT_MIN;
+      v = REMIND_DEFAULT_MAX;
+    } else if (sscanf(cmd.c_str() + 6, "%d %d", &m, &v) != 2 || m < 1 || m > 60 || v < 0 || v > 10) {
+      Serial.printf("remind inválido: %s\n", cmd.c_str());
+      return;
+    }
+    remindMin = m;
+    remindMax = v;
+    prefs.putUChar("rmin", remindMin);
+    prefs.putUChar("rmax", remindMax);
   } else if (name == "music") {  // music N (1 a SONG_COUNT); sem número, a primeira
     if (arg < 0) arg = 1;
     if (arg >= 1 && arg <= SONG_COUNT) playMusic(SONG_LIST[arg - 1]);
@@ -758,6 +773,8 @@ void setup() {
   volume = prefs.getUChar("vol", volume);
   brightness = prefs.getUChar("bri", brightness);
   flip = prefs.getUChar("flip", flip);
+  remindMin = constrain(prefs.getUChar("rmin", remindMin), 1, 60);
+  remindMax = min(prefs.getUChar("rmax", remindMax), (uint8_t)10);
   for (int s = 0; s < STATE_COUNT; s++) {
     char key[6];
     snprintf(key, sizeof key, "look%d", s);
@@ -805,8 +822,8 @@ void setup() {
 
 // Esperando por você (pronto, dúvida ou erro) há muito tempo: dá um sinal de vida
 void remind(uint32_t now) {
-  if (state == IDLE || state == THINKING || music || reminders >= REMIND_MAX) return;
-  if (now - stateSince < REMIND_MS * (reminders + 1)) return;
+  if (state == IDLE || state == THINKING || music || reminders >= remindMax) return;
+  if (now - stateSince < remindMin * 60000UL * (reminders + 1)) return;
   reminders++;
   if (sounds[HERE]) play(sounds[HERE]);
 }

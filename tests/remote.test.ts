@@ -32,9 +32,22 @@ test('pela internet passam os comandos do painel, e nunca os da rede ou o pair',
     'sound here tune 24',
     'sound done 3',
     'sound error reset',
+    'remind 60 10',
+    'remind reset',
     ...uploadCommands({ bpm: 120, notes: 'C5:1 R:0.5 E5:0.5 G5:2' }),
   ])
     assert.ok(remoteAllowed(ok), ok)
-  for (const bad of ['pair', 'status', 'wifi on', 'wifi forget', 'mqtt host x', 'unpair', 'done; off', 'vol 1000', ''])
+  for (const bad of [
+    'pair',
+    'status',
+    'wifi on',
+    'wifi forget',
+    'mqtt host x',
+    'unpair',
+    'done; off',
+    'vol 1000',
+    'remind 100 1',
+    '',
+  ])
     assert.equal(remoteAllowed(bad), false, bad)
 })

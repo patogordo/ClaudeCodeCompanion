@@ -10,6 +10,7 @@ const REMOTE = [
   new RegExp(`^look (${states}) (reset|\\d( [0-9a-f]{6}){0,2})$`),
   new RegExp(`^sound (${SOUND_SLOTS.join('|')}) (reset|\\d|tune \\d{1,2})$`),
   /^\+( \d{1,5} \d{1,5})+$/,
+  /^remind (reset|\d{1,2} \d{1,2})$/,
 ]
 // Nada de wifi, mqtt, pair ou status: a configuração da rede e a chave só pela USB ou pelo BLE (o firmware também recusa)
 export const remoteAllowed = (cmd: string) => cmd.length <= 31 && REMOTE.some(r => r.test(cmd))

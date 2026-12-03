@@ -9,4 +9,6 @@ export const masks = {
   } satisfies MaskInputOptions,
   // 0 a 100 (volume, brilho)
   percent: { mask: '###' } satisfies MaskInputOptions,
+  // 0 a 99 (minutos e vezes do lembrete)
+  count: { mask: '##' } satisfies MaskInputOptions,
 }

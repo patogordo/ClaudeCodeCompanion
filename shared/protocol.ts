@@ -40,6 +40,7 @@ export interface Status {
   net: Net | null // Wi-Fi e internet (firmware 1.5.0 ou mais novo); null: firmware anterior
   rssi: number | null // sinal do Wi-Fi em dBm; null: sem Wi-Fi
   id: string | null // identidade do Companion na internet (hexadecimal, 32 dígitos)
+  remind: Remind | null // a risadinha (firmware 1.6.0 ou mais novo); null: firmware anterior
 }
 export const NETS = ['off', 'wifi', 'mqtt'] as const
 export type Net = (typeof NETS)[number]
@@ -63,7 +64,7 @@ export function parseStatus(text: string): Status | null {
     return null
   }
   if (!raw || typeof raw !== 'object') return null
-  const { fw, state, vol, bri, flip, bat, mv, i2c, net, rssi, id } = raw as Record<string, unknown>
+  const { fw, state, vol, bri, flip, bat, mv, i2c, net, rssi, id, remind } = raw as Record<string, unknown>
   if (typeof fw !== 'string' || !STATES.includes(state as State)) return null
   if (!isInt(vol, 0, 100) || !isInt(bri, 0, 100) || !isInt(bat, -1, 100) || !isInt(mv, 0, 10_000)) return null
   if (flip !== undefined && !isInt(flip, 0, 3)) return null
@@ -71,6 +72,8 @@ export function parseStatus(text: string): Status | null {
   if (net !== undefined && !NETS.includes(net as Net)) return null
   if (rssi !== undefined && !isInt(rssi, -127, 0)) return null
   if (id !== undefined && !(typeof id === 'string' && DEVICE_ID.test(id))) return null
+  const r = remind as unknown[] | undefined
+  if (r !== undefined && !(Array.isArray(r) && r.length === 2 && isInt(r[0], 1, 60) && isInt(r[1], 0, 10))) return null
   return {
     fw,
     state: state as State,
@@ -83,6 +86,7 @@ export function parseStatus(text: string): Status | null {
     net: net === undefined ? null : (net as Net),
     rssi: net === undefined || net === 'off' ? null : (rssi as number),
     id: id === undefined ? null : (id as string),
+    remind: r === undefined ? null : { min: r[0] as number, times: r[1] as number },
   }
 }
 
@@ -179,7 +183,7 @@ export const SOUND_SLOT_LABEL: Record<SoundSlot, string> = {
   done: 'Pronto',
   question: 'Dúvida',
   error: 'Erro',
-  here: 'Estou aqui (lembrete a cada 2 min)',
+  here: 'Estou aqui (o lembrete)',
 }
 export const SOUNDS = ['Silêncio', 'Pronto', 'Erro', 'Dúvida', 'Risadinha', 'Bipe', 'Ligar', 'Desligar'] as const
 export const SOUND_MAX = 24 // notas da melodia de um estado; SOUND_MAX no firmware
@@ -193,6 +197,15 @@ export const DEFAULT_SOUNDS: Record<SoundSlot, Sound> = {
   here: 4,
 }
 export const soundResetCommand = (s: SoundSlot) => `sound ${s} reset`
+
+// De quanto em quanto tempo a risadinha toca parado em pronto, dúvida ou erro, e quantas vezes (remind, firmware
+// 1.6.0). REMIND_DEFAULT_MIN e REMIND_DEFAULT_MAX no firmware (há teste).
+export interface Remind {
+  min: number // 1 a 60
+  times: number // 0 a 10; 0 desliga
+}
+export const REMIND_DEFAULT: Remind = { min: 2, times: 3 }
+export const remindCommand = (r: Remind) => `remind ${r.min} ${r.times}`
 
 // Mesma ordem de SONG_LIST em firmware/songs.h (há teste).
 export const SONGS = [

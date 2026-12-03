@@ -43,6 +43,7 @@ batem e que os hooks só mandam comandos que existem.
 | `sound LUGAR N` | Som de um estado ou do lembrete (a partir do 1.4.0), guardado na flash. `LUGAR` é um estado ou `here` (a risadinha "estou aqui"); `N` é um som de fábrica (tabela abaixo), 0 é silêncio |
 | `sound LUGAR tune N` | Guarda como som do lugar a música enviada com `new` e `+`, se chegaram exatamente N notas, até 24 |
 | `sound LUGAR reset` | Volta o lugar ao som de fábrica |
+| `remind MIN VEZES` | De quanto em quanto tempo (1 a 60 min) e quantas vezes (0 a 10; 0 desliga) a risadinha toca parado em `done`, `question` ou `error` (a partir do 1.6.0), guardado na flash. `remind reset` volta a 2 min e 3 vezes |
 | `music N` | Toca a música N (1 a 34, a ordem de `SONGS` em `shared/protocol.ts`) com os olhos piscando; um toque no botão para |
 | `new` | Começa uma música enviada: para a que estiver tocando e esvazia as notas |
 | `+ Hz ms Hz ms ...` | Junta notas à música enviada, as que couberem em 31 bytes. 0 Hz é pausa; até 300 notas no total |
@@ -90,14 +91,14 @@ notas e `sound done tune 3`, por exemplo; o painel faz isso pelo teclado. O `sou
 `sound` que não dá para entender não muda nada; na serial, aparece `sound inválido: ...`.
 
 Parado em `done`, `question` ou `error`, o Companion dá uma risadinha ("estou aqui!") a cada 2 min, até 3 vezes (o som do
-`here`). Um novo estado zera a contagem; volume 0 deixa tudo mudo.
+`here`; o `remind` muda o tempo e as vezes). Um novo estado zera a contagem; volume 0 deixa tudo mudo.
 
 Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: ...`.
 
 ## Status
 
 ```json
-{ "fw": "1.5.0", "state": "done", "vol": 60, "bri": 40, "flip": 0, "bat": 87, "mv": 4012, "i2c": [60], "net": "mqtt", "rssi": -61, "id": "b58f…c19a" }
+{ "fw": "1.6.0", "state": "done", "vol": 60, "bri": 40, "flip": 0, "bat": 87, "mv": 4012, "i2c": [60], "net": "mqtt", "rssi": -61, "id": "b58f…c19a", "remind": [2, 3] }
 ```
 
 | Campo | O quê |
@@ -112,6 +113,7 @@ Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: .
 | `net` | `off` (sem Wi-Fi), `wifi` (no Wi-Fi, sem o broker) ou `mqtt` (na internet). A partir do 1.5.0 |
 | `rssi` | Sinal do Wi-Fi em dBm (0 sem Wi-Fi) |
 | `id` | Identidade do Companion na internet: 16 bytes aleatórios em hexadecimal, criados no primeiro boot |
+| `remind` | `[minutos, vezes]` da risadinha (o `remind`). A partir do 1.6.0 |
 | `key` | Só nos 10 s depois do `pair`, e só na serial e no BLE: a chave (32 bytes em hexadecimal) que assina os comandos |
 
 O site confere cada campo em `parseStatus` (`shared/protocol.ts`) antes de mostrar.

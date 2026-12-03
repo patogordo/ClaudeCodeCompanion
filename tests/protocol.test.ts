@@ -25,6 +25,8 @@ import {
   SOUND_SLOTS,
   DEFAULT_SOUNDS,
   soundResetCommand,
+  REMIND_DEFAULT,
+  remindCommand,
   netCommands,
   parsePair,
 } from '../shared/protocol.ts'
@@ -74,11 +76,13 @@ test('parseStatus aceita o JSON do firmware', () => {
       net: null,
       rssi: null,
       id: null,
+      remind: null,
     },
   )
   const net = parseStatus(
-    '{"fw":"1.5.0","state":"idle","vol":60,"bri":40,"flip":0,"bat":-1,"mv":0,"i2c":[],"net":"mqtt","rssi":-61,"id":"b58faa4f4c41d1d8767ad1cf86d7c19a"}',
+    '{"fw":"1.5.0","state":"idle","vol":60,"bri":40,"flip":0,"bat":-1,"mv":0,"i2c":[],"net":"mqtt","rssi":-61,"id":"b58faa4f4c41d1d8767ad1cf86d7c19a","remind":[5,0]}',
   )
+  assert.deepEqual(net?.remind, { min: 5, times: 0 })
   assert.deepEqual([net?.net, net?.rssi, net?.id], ['mqtt', -61, 'b58faa4f4c41d1d8767ad1cf86d7c19a'])
   assert.equal(parseStatus('{"fw":"1.0.0","state":"idle","vol":0,"bri":5,"bat":-1,"mv":0,"i2c":[]}')?.bat, null)
   // firmware 1.0.0 não manda o flip
@@ -101,6 +105,9 @@ test('parseStatus recusa o que não veio do firmware', () => {
     JSON.stringify({ ...ok, net: 'lte' }),
     JSON.stringify({ ...ok, rssi: 5 }),
     JSON.stringify({ ...ok, id: 'xyz' }),
+    JSON.stringify({ ...ok, remind: [0, 3] }),
+    JSON.stringify({ ...ok, remind: [2, 11] }),
+    JSON.stringify({ ...ok, remind: 2 }),
   ]) {
     assert.equal(parseStatus(bad), null, bad)
   }
@@ -161,6 +168,10 @@ test('os sons dos estados batem com o firmware: lugares, sons de fábrica e limi
   assert.ok(firmware.includes(`DEFAULT_SOUNDS[SLOT_COUNT] = {${SOUND_SLOTS.map(s => DEFAULT_SOUNDS[s]).join(', ')}}`))
   assert.ok(firmware.includes(`const int SOUND_MAX = ${SOUND_MAX};`))
   assert.equal(soundResetCommand('here'), 'sound here reset')
+  assert.ok(
+    firmware.includes(`REMIND_DEFAULT_MIN = ${REMIND_DEFAULT.min}, REMIND_DEFAULT_MAX = ${REMIND_DEFAULT.times};`),
+  )
+  assert.equal(remindCommand({ min: 60, times: 10 }), 'remind 60 10')
 })
 
 test('o pair só vale com id e chave em hexadecimal', () => {
