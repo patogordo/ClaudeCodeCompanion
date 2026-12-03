@@ -1,6 +1,16 @@
-// Presets: um jeito do Companion salvo com nome (volume, brilho, olhos invertidos e as duas cores de brincadeira).
+// Presets: um jeito do Companion salvo com nome (volume, brilho, olhos invertidos, as duas cores de brincadeira e, a
+// partir do firmware 1.3.0, a cor e a animação de cada estado).
 // Sem conta, ficam no localStorage; com conta, no MongoDB. Aplicar manda os comandos de sempre (docs/protocolo.md).
-import { brightnessCommand, colorCommand, flipCommand, volumeCommand } from './protocol.ts'
+import {
+  STATES,
+  brightnessCommand,
+  colorCommand,
+  flipCommand,
+  lookCommand,
+  volumeCommand,
+  type Look,
+  type State,
+} from './protocol.ts'
 
 export interface Preset {
   name: string
@@ -9,6 +19,7 @@ export interface Preset {
   flip: number // 0 a 3, como no comando flip
   top: string // '#rrggbb', pupila de cima
   bottom: string // '#rrggbb', pupila de baixo
+  looks?: Record<State, Look> // presets antigos não têm
 }
 
 export const MAX_PRESETS = 30
@@ -19,5 +30,6 @@ export const presetCommands = (p: Preset): string[] => [
   flipCommand(!!(p.flip & 1), !!(p.flip & 2)),
   volumeCommand(p.vol),
   brightnessCommand(p.bri),
+  ...(p.looks ? STATES.map(s => lookCommand(s, p.looks![s])) : []),
   colorCommand(p.top, p.bottom),
 ]

@@ -73,8 +73,37 @@ export const volumeCommand = (v: number) => `vol ${clamp(v, 0, 100)}`
 export const brightnessCommand = (v: number) => `bri ${clamp(v, 5, 100)}`
 export const flipCommand = (left: boolean, right: boolean) => `flip ${+left | (+right << 1)}`
 // '#ff8800' do <input type="color"> vira 'ff8800'; o firmware lê em hexadecimal
-export const colorCommand = (top: string, bottom: string) =>
-  `color ${top.replace('#', '').toLowerCase()} ${bottom.replace('#', '').toLowerCase()}`
+const rrggbb = (c: string) => c.replace('#', '').toLowerCase()
+export const colorCommand = (top: string, bottom: string) => `color ${rrggbb(top)} ${rrggbb(bottom)}`
+
+// Cor e animação de cada estado (look), guardadas na flash do Companion. Mesma ordem do enum Anim do firmware (há
+// teste): o comando leva o número. A segunda cor só vale no alternar.
+export const ANIMS = ['apagado', 'fixo', 'pulsar', 'alternar', 'piscar'] as const
+export type Anim = (typeof ANIMS)[number]
+export const ANIM_INFO: Record<Anim, string> = {
+  apagado: 'Apagado',
+  fixo: 'Fixo',
+  pulsar: 'Pulsando',
+  alternar: 'Alternando',
+  piscar: 'Piscando',
+}
+export interface Look {
+  anim: Anim
+  a: string // '#rrggbb'
+  b: string // '#rrggbb', só no alternar
+}
+// As de fábrica, como no firmware (DEFAULT_LOOKS): verde e vermelho puros, que no LED saem certos
+export const DEFAULT_LOOKS: Record<State, Look> = {
+  idle: { anim: 'apagado', a: '#ffffff', b: '#ffffff' },
+  thinking: { anim: 'alternar', a: '#ffbe00', b: '#ff4800' },
+  done: { anim: 'fixo', a: '#00ff00', b: '#00ff00' },
+  question: { anim: 'pulsar', a: '#1e6eff', b: '#1e6eff' },
+  error: { anim: 'fixo', a: '#ff0000', b: '#ff0000' },
+}
+export const lookCommand = (s: State, l: Look) => `look ${s} ${ANIMS.indexOf(l.anim)} ${rrggbb(l.a)} ${rrggbb(l.b)}`
+export const lookResetCommand = (s: State) => `look ${s} reset`
+export const isDefaultLook = (s: State, l: Look) => lookCommand(s, l) === lookCommand(s, DEFAULT_LOOKS[s])
+
 // Mesma ordem de SONG_LIST em firmware/songs.h (há teste).
 export const SONGS = [
   'Korobeiniki',

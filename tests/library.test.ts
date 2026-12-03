@@ -13,6 +13,7 @@ import {
 } from '../shared/library.ts'
 import { MAX_PRESETS, presetCommands, type Preset } from '../shared/presets.ts'
 import { MAX_NOTES, MAX_SONGS, type Song } from '../shared/songs.ts'
+import { DEFAULT_LOOKS } from '../shared/protocol.ts'
 
 const song = (over: Partial<Song> = {}): Song => ({ name: 'Teste', bpm: 120, notes: 'A4:1 R:0.5', ...over })
 const preset = (over: Partial<Preset> = {}): Preset => ({
@@ -104,4 +105,26 @@ test('parsePresets lê o que o navegador salvou e recusa o que não vale', () =>
 test('aplicar um preset manda flip, volume, brilho e as cores, nessa ordem', () => {
   assert.deepEqual(presetCommands(preset()), ['flip 2', 'vol 20', 'bri 10', 'color ff6a00 2b6bff'])
   assert.ok(presetCommands(preset({ vol: 100, bri: 100, flip: 3 })).every(c => c.length <= 31))
+})
+
+test('o preset com as cores dos estados valida e manda um look por estado, antes da cor', () => {
+  const p = preset({ looks: { ...DEFAULT_LOOKS, done: { anim: 'piscar', a: '#ABCDEF', b: '#abcdef' } } })
+  assert.equal(presetSchema.parse(p).looks!.done.a, '#abcdef')
+  assert.equal(
+    presetSchema.safeParse(
+      preset({ looks: { ...DEFAULT_LOOKS, done: { anim: 'dançar', a: '#000000', b: '#000000' } } as never }),
+    ).success,
+    false,
+  )
+  assert.equal(presetSchema.safeParse(preset({ looks: { done: DEFAULT_LOOKS.done } as never })).success, false)
+  const commands = presetCommands(p)
+  assert.deepEqual(commands.slice(3), [
+    'look idle 0 ffffff ffffff',
+    'look thinking 3 ffbe00 ff4800',
+    'look done 4 abcdef abcdef',
+    'look question 2 1e6eff 1e6eff',
+    'look error 1 ff0000 ff0000',
+    'color ff6a00 2b6bff',
+  ])
+  assert.ok(commands.every(c => c.length <= 31))
 })

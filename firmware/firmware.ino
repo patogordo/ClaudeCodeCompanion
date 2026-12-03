@@ -9,7 +9,7 @@
 #include <Preferences.h>
 #include <esp_sleep.h>
 
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.3.0"
 #define BLE_NAME "Claude Companion"
 #define SERVICE_UUID "5d1e0000-23fd-4dbe-89ca-ba268b36c947"
 #define COMMAND_UUID "5d1e0001-23fd-4dbe-89ca-ba268b36c947"
@@ -38,6 +38,16 @@ struct Rgb {
 // GREEN e RED puros: sem gama, as cores da tela (#00e65a e #ff1f1f) viram ciano e rosa no LED
 const Rgb YELLOW = {255, 190, 0}, ORANGE = {255, 72, 0}, GREEN = {0, 255, 0}, BLUE = {30, 110, 255},
           RED = {255, 0, 0}, WHITE = {255, 255, 255};
+
+// Cor e animação de cada estado: o comando look muda e guarda na flash. Mesma ordem de ANIMS em shared/protocol.ts.
+enum Anim { APAGADO, FIXO, PULSAR, ALTERNAR, PISCAR, ANIM_COUNT };
+struct Look {
+  uint8_t anim;
+  Rgb a, b;  // b só no alternar
+};
+const Look DEFAULT_LOOKS[STATE_COUNT] = {
+    {APAGADO, WHITE, WHITE}, {ALTERNAR, YELLOW, ORANGE}, {FIXO, GREEN, GREEN}, {PULSAR, BLUE, BLUE}, {FIXO, RED, RED}};
+Look looks[STATE_COUNT];
 
 // Melodias: {frequência em Hz, duração em ms}; 0 Hz é pausa e {0, 0} encerra
 struct Note {
@@ -143,20 +153,21 @@ uint32_t rgb(Rgb c, float level) { return Adafruit_NeoPixel::Color(c.r * level, 
 
 // Cor no instante t (ms). O olho inteiro muda junto: com o difusor, LEDs em fases diferentes virariam uma cor só.
 uint32_t colorAt(uint32_t t) {
-  switch (state) {
-    case THINKING: {  // alterna entre amarelo e laranja vibrante
+  const Look &l = looks[state];
+  switch (l.anim) {
+    case FIXO:
+      return rgb(l.a, 1);
+    case PULSAR:
+      return rgb(l.a, 0.35f + 0.65f * breathe(t, 1600));
+    case ALTERNAR: {  // de fábrica, o pensando: entre amarelo e laranja vibrante
       float k = (sinf(TWO_PI * t / 1200.0f) + 1) / 2;
-      Rgb c = {uint8_t(YELLOW.r + (ORANGE.r - YELLOW.r) * k), uint8_t(YELLOW.g + (ORANGE.g - YELLOW.g) * k),
-               uint8_t(YELLOW.b + (ORANGE.b - YELLOW.b) * k)};
+      Rgb c = {uint8_t(l.a.r + (l.b.r - l.a.r) * k), uint8_t(l.a.g + (l.b.g - l.a.g) * k),
+               uint8_t(l.a.b + (l.b.b - l.a.b) * k)};
       return rgb(c, 1);
     }
-    case DONE:
-      return rgb(GREEN, 1);
-    case QUESTION:
-      return rgb(BLUE, 0.35f + 0.65f * breathe(t, 1600));
-    case ERROR:
-      return rgb(RED, 1);
-    default:  // repouso: apagado, e o difusor fica branco
+    case PISCAR:
+      return t % 1000 < 500 ? rgb(l.a, 1) : 0;
+    default:  // apagado (de fábrica, o repouso): o difusor fica branco
       return 0;
   }
 }
@@ -377,6 +388,26 @@ void handle(String cmd) {
     custom[1] = strtoul(end, nullptr, 16);
     showCustom = true;
     return;
+  } else if (name == "look") {  // look ESTADO N RRGGBB [RRGGBB], ou look ESTADO reset: guardado na flash
+    char st[10] = "";
+    int anim = -1;
+    unsigned a = 0, b = 0;
+    int n = sscanf(cmd.c_str() + 4, "%9s %d %x %x", st, &anim, &a, &b);
+    int s = 0;
+    while (s < STATE_COUNT && strcmp(st, STATE_NAMES[s])) s++;
+    char key[6];
+    snprintf(key, sizeof key, "look%d", s);
+    if (s < STATE_COUNT && cmd.endsWith(" reset")) {
+      looks[s] = DEFAULT_LOOKS[s];
+      prefs.remove(key);
+    } else if (s < STATE_COUNT && n >= 2 && anim >= 0 && anim < ANIM_COUNT && (n >= 3 || anim == APAGADO)) {
+      if (n < 4) b = a;
+      looks[s] = {uint8_t(anim), {uint8_t(a >> 16), uint8_t(a >> 8), uint8_t(a)}, {uint8_t(b >> 16), uint8_t(b >> 8), uint8_t(b)}};
+      prefs.putBytes(key, &looks[s], sizeof(Look));
+    } else {
+      Serial.printf("look inválido: %s\n", cmd.c_str());
+    }
+    return;
   } else if (name == "music") {  // music N (1 a SONG_COUNT); sem número, a primeira
     if (arg < 0) arg = 1;
     if (arg >= 1 && arg <= SONG_COUNT) playMusic(SONG_LIST[arg - 1]);
@@ -461,6 +492,12 @@ void setup() {
   volume = prefs.getUChar("vol", volume);
   brightness = prefs.getUChar("bri", brightness);
   flip = prefs.getUChar("flip", flip);
+  for (int s = 0; s < STATE_COUNT; s++) {
+    char key[6];
+    snprintf(key, sizeof key, "look%d", s);
+    if (prefs.getBytes(key, &looks[s], sizeof(Look)) != sizeof(Look) || looks[s].anim >= ANIM_COUNT)
+      looks[s] = DEFAULT_LOOKS[s];
+  }
   for (auto &eye : eyes) eye.begin();
   applyBrightness();
 

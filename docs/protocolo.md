@@ -29,21 +29,37 @@ batem e que os hooks só mandam comandos que existem.
 
 | Comando | Efeito |
 | --- | --- |
-| `idle` | Repouso: LEDs apagados (o difusor deixa os olhos brancos) |
-| `thinking` | Pensando: os olhos alternam entre amarelo e laranja vibrante |
-| `done` | Pronto: verde, com dois bipes subindo |
-| `question` | Dúvida: azul pulsando, com três bipes (tum, tum, tim?) |
-| `error` | Erro: vermelho, com dois bipes descendo |
+| `idle` | Repouso: de fábrica, LEDs apagados (o difusor deixa os olhos brancos) |
+| `thinking` | Pensando: de fábrica, os olhos alternam entre amarelo e laranja vibrante |
+| `done` | Pronto: de fábrica verde, com dois bipes subindo |
+| `question` | Dúvida: de fábrica azul pulsando, com três bipes (tum, tum, tim?) |
+| `error` | Erro: de fábrica vermelho, com dois bipes descendo |
 | `vol N` | Volume de 0 a 100 (0 é mudo). Bipa para conferir e fica guardado na flash |
 | `bri N` | Brilho de 5 a 100. Fica guardado na flash |
 | `flip N` | Corrige olhos montados de ponta-cabeça: bit 0 o esquerdo, bit 1 o direito (0 a 3). Acende a pupila de cima em branco por 2 s para conferir e fica guardado na flash |
 | `color RRGGBB RRGGBB` | Cores de brincadeira: a primeira na pupila de cima, a segunda na de baixo, nos dois olhos, até o próximo estado |
+| `look ESTADO N RRGGBB [RRGGBB]` | Cor e animação de um estado (a partir do 1.3.0), guardadas na flash. `N` é a animação (tabela abaixo); a segunda cor só vale no alternar e, sem ela, repete a primeira. No apagado, as cores podem ficar de fora |
+| `look ESTADO reset` | Volta o estado à cor e à animação de fábrica |
 | `music N` | Toca a música N (1 a 34, a ordem de `SONGS` em `shared/protocol.ts`) com os olhos piscando; um toque no botão para |
 | `new` | Começa uma música enviada: para a que estiver tocando e esvazia as notas |
 | `+ Hz ms Hz ms ...` | Junta notas à música enviada, as que couberem em 31 bytes. 0 Hz é pausa; até 300 notas no total |
 | `tune N` | Toca a música enviada se chegaram exatamente N notas; senão, faz o som de erro. Some ao desligar |
 | `off` | Desliga (deep sleep). Para ligar, segure o botão por 1 s |
 | `status` | Só na serial: imprime o status (no BLE, leia a característica de status) |
+
+Animações do `look` (a ordem de `ANIMS` em `shared/protocol.ts`):
+
+| N | Animação | De fábrica em |
+| --- | --- | --- |
+| 0 | Apagado: LEDs apagados, o difusor fica branco | `idle` |
+| 1 | Fixo: a cor acesa | `done` (`00ff00`), `error` (`ff0000`) |
+| 2 | Pulsar: a cor respirando, a cada 1,6 s | `question` (`1e6eff`) |
+| 3 | Alternar: vai e volta entre as duas cores, a cada 1,2 s | `thinking` (`ffbe00` e `ff4800`) |
+| 4 | Piscar: meio segundo aceso, meio apagado | |
+
+Por exemplo, `look done 2 00ff00` deixa o pronto verde pulsando, e `look idle 1 202020` acende o repouso bem fraco. O
+`look` não entra no status: o painel guarda a sua cópia. Um `look` que não dá para entender não muda nada; na serial,
+aparece `look inválido: ...`.
 
 Parado em `done`, `question` ou `error`, o Companion dá uma risadinha ("estou aqui!") a cada 2 min, até 3 vezes. Um
 novo estado zera a contagem; volume 0 deixa tudo mudo.
