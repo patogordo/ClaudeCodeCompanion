@@ -16,6 +16,16 @@ const notice = ref('')
 const removing = ref<Device | null>(null)
 const local = computed(() => ready.value && via.value !== 'internet')
 const linked = computed(() => devices.value.some(d => d.id === status.value?.id))
+const mcpUrl = useRequestURL().origin + '/api/mcp'
+
+async function copyMcp() {
+  try {
+    await navigator.clipboard.writeText(mcpUrl)
+    notice.value = 'Endereço copiado. Cole no conector do Claude.'
+  } catch {
+    notice.value = 'O navegador não deixou copiar. Selecione o endereço e copie.'
+  }
+}
 
 async function save() {
   busy.value = true
@@ -128,6 +138,48 @@ async function unlink() {
           </button>
         </li>
       </ul>
+
+      <details class="mt-4 rounded-2xl border border-line bg-raised p-3">
+        <summary class="cursor-pointer font-medium">Usar pelo Claude (conector MCP)</summary>
+        <div class="mt-3 grid gap-3 text-sm text-body">
+          <p>Com o Companion no Wi-Fi e ligado à sua conta, o Claude manda nele de qualquer lugar.</p>
+          <div class="flex gap-2">
+            <input
+              class="input font-mono text-xs"
+              :value="mcpUrl"
+              readonly
+              aria-label="Endereço do conector"
+              @focus="($event.target as HTMLInputElement).select()"
+            />
+            <button type="button" class="btn-ghost shrink-0" aria-label="Copiar o endereço" @click="copyMcp">
+              <AppIcon name="copy" class="size-4" />
+            </button>
+          </div>
+          <ol class="grid list-decimal gap-1.5 pl-5">
+            <li>
+              No
+              <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener" class="link">claude.ai</a>
+              (navegador ou app do computador), vá em
+              <b>Configurações → Conectores → Adicionar conector personalizado</b>.
+            </li>
+            <li>Dê o nome <b>Companion</b>, cole o endereço acima e toque em <b>Adicionar</b>.</li>
+            <li>Toque em <b>Conectar</b>, entre com a mesma conta deste site e permita o acesso.</li>
+            <li>
+              Numa conversa, ligue o Companion no menu de ferramentas (o botão de ajustes ao lado do campo de texto). No
+              app do celular ele aparece sozinho depois de adicionado no claude.ai.
+            </li>
+          </ol>
+          <p>
+            Peça do seu jeito: “deixa os olhos do Companion verdes”, “toca Zelda's Lullaby no Companion”, “abaixa o
+            volume do Companion”, “como está a bateria do Companion?”.
+          </p>
+          <p class="text-xs text-muted">
+            No Claude Code: <code class="font-mono">claude mcp add --transport http companion {{ mcpUrl }}</code> e
+            depois <code class="font-mono">/mcp</code> para entrar. Para tirar o acesso, remova o conector no Claude ou
+            tire o Companion da conta aqui.
+          </p>
+        </div>
+      </details>
     </template>
 
     <ConfirmDialog

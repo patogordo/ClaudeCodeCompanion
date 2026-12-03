@@ -140,15 +140,49 @@ No painel, com o Companion conectado pelo cabo ou pelo Bluetooth e a conta abert
 manda a rede Wi-Fi (2,4 GHz) e liga o Companion à sua conta. Daí em diante, o painel conecta nele pela internet, de
 qualquer lugar.
 
-Para mandar nele pelo Claude (app do celular ou claude.ai): **Configurações → Conectores → Adicionar conector
-personalizado** e cole
+### Pelo Claude (conector MCP)
 
-```
-https://companion.imrocha.dev/api/mcp
+O site é um servidor MCP: o Claude manda no Companion pela internet, de qualquer lugar. Antes, o Companion precisa
+estar no Wi-Fi e ligado à sua conta (o passo acima). O passo a passo também está no painel, no fim do cartão **Wi-Fi e
+acesso remoto**.
+
+**No claude.ai e no app do celular**
+
+1. Em [claude.ai](https://claude.ai/settings/connectors), pelo navegador ou pelo app do computador: **Configurações →
+   Conectores → Adicionar conector personalizado**.
+2. Nome `Companion`, endereço:
+
+   ```
+   https://companion.imrocha.dev/api/mcp
+   ```
+
+3. **Conectar**: o Claude abre o site para você entrar (com a mesma conta em que o Companion está) e pede para
+   permitir o acesso.
+4. Numa conversa, ligue o Companion no menu de ferramentas, ao lado do campo de texto. No app do celular o conector
+   aparece sozinho depois de adicionado no claude.ai.
+
+**No Claude Code**
+
+```bash
+claude mcp add --transport http companion https://companion.imrocha.dev/api/mcp
 ```
 
-O Claude pede para entrar na sua conta do site e para permitir o acesso. Depois, é só pedir: "deixa os olhos do
-Companion verdes", "toca Zelda's Lullaby no Companion", "como está a bateria do Companion?".
+Depois, dentro do Claude Code, `/mcp` → `companion` → entrar.
+
+**O que dá para pedir**
+
+| Ferramenta          | Exemplo de pedido                                       |
+| ------------------- | ------------------------------------------------------- |
+| `listar_companions` | "quais Companions eu tenho?"                            |
+| `status`            | "como está a bateria do Companion?"                     |
+| `mudar_estado`      | "põe o Companion pensando"                              |
+| `cor_dos_olhos`     | "deixa os olhos do Companion verdes"                    |
+| `volume`, `brilho`  | "abaixa o volume do Companion", "brilho no máximo"      |
+| `tocar_musica`      | "toca Zelda's Lullaby no Companion" (ou uma das suas)   |
+| `desligar`          | "desliga o Companion"                                   |
+
+Com mais de um Companion na conta, diga qual pelo nome. Para cortar o acesso, remova o conector no Claude ou tire o
+Companion da conta no painel.
 
 ## Site
 
