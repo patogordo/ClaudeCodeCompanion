@@ -42,6 +42,8 @@ export default defineNuxtConfig({
     // NUXT_TRUST_PROXY=1 atrás de um proxy que reescreve os X-Forwarded-* (a Vercel)
     trustProxy: '0',
     siteUrl: '',
+    // Google Analytics 4 (propriedade "Claude Code Companion"); só carrega depois do "Aceitar" (AnalyticsBanner)
+    public: { gaId: 'G-N9SFCM95FV' },
   },
   // PWA: o service worker e a página offline nunca ficam presos em cache HTTP
   routeRules: {

@@ -73,6 +73,13 @@ manda para o `/entrar` (qualquer login) e para o `/autorizar`. Ferramentas: `lis
 `mudar_estado`, `cor_dos_olhos`, `volume`, `brilho`, `tocar_musica` (de fábrica ou das suas músicas) e `desligar`; todas
 passam pelo mesmo `sendRemote` do painel (dono, lista de comandos e assinatura).
 
+## Estatísticas
+
+Google Analytics 4 (propriedade "Claude Code Companion", ID em `runtimeConfig.public.gaId`, trocável por
+`NUXT_PUBLIC_GA_ID`). O `AnalyticsBanner` pergunta uma vez; só depois do "Aceitar" o `useAnalytics` carrega o gtag.js,
+sem os sinais de publicidade. A escolha fica no localStorage (`companion:analytics`) e muda na página de privacidade. A
+CSP libera o Google Tag Manager e o Google Analytics.
+
 ## Segurança
 
 - `server/middleware/00.security.ts`: cabeçalhos (CSP, `X-Frame-Options`, `nosniff`), CSRF (só aceita escrita na API

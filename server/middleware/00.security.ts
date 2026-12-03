@@ -9,12 +9,12 @@ const MACHINE = /^\/api\/(mcp|auth\/oauth2\/(token|register|revoke|introspect))$
 
 const CSP = [
   `default-src 'self'`,
-  `script-src 'self' 'unsafe-inline'`,
+  `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com`,
   `style-src 'self' 'unsafe-inline'`,
-  `img-src 'self' data: blob:`,
+  `img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com`,
   `font-src 'self' data:`,
-  // A ponte do plugin (plugin/bin/companion bridge) atende HTTP no computador da pessoa
-  `connect-src 'self' http://localhost:47321 http://127.0.0.1:47321`,
+  // A ponte do plugin (plugin/bin/companion bridge) e o Google Analytics, só com o consentimento
+  `connect-src 'self' http://localhost:47321 http://127.0.0.1:47321 https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com`,
   `media-src 'self'`,
   `worker-src 'self'`,
   `manifest-src 'self'`,

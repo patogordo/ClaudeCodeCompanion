@@ -1,10 +1,11 @@
 <script setup lang="ts">
 useHead({ title: 'Política de Privacidade · Claude Code Companion' })
 const ISSUES = 'https://github.com/patogordo/ClaudeCodeCompanion/issues'
+const analytics = useAnalytics()
 </script>
 
 <template>
-  <LegalPage title="Política de Privacidade" updated="2 de dezembro de 2026">
+  <LegalPage title="Política de Privacidade" updated="3 de dezembro de 2026">
     <p>
       O Claude Code Companion é um projeto pessoal, de código aberto e sem fins comerciais. Esta página diz, sem
       rodeios, o que o site guarda sobre você e o que não guarda.
@@ -38,20 +39,32 @@ const ISSUES = 'https://github.com/patogordo/ClaudeCodeCompanion/issues'
     <h2>Para que usamos</h2>
     <p>
       Só para fazer a conta funcionar: entrar, guardar e devolver suas músicas e presets, e mandar os e-mails de
-      confirmação e de senha nova. Não mandamos propaganda, não usamos rastreadores nem análise de terceiros, e não
-      vendemos nem compartilhamos dados com ninguém.
+      confirmação e de senha nova. Se você aceitar, contamos as visitas com o Google Analytics (páginas vistas, cliques
+      e dados aproximados do aparelho e da região), sem anúncios e sem os sinais do Google para publicidade. Não
+      mandamos propaganda e não vendemos dados.
     </p>
 
     <h2>Quem processa os dados</h2>
     <p>
-      O site roda na Vercel, o banco fica no MongoDB Atlas e os e-mails saem por um provedor de SMTP. Esses serviços
-      guardam os dados em nome do projeto e podem ficar fora do Brasil.
+      O site roda na Vercel, o banco fica no MongoDB Atlas, os e-mails saem por um provedor de SMTP e, com o seu aceite,
+      as estatísticas de visitas ficam no Google Analytics. Esses serviços guardam os dados em nome do projeto e podem
+      ficar fora do Brasil.
     </p>
 
     <h2>Cookies</h2>
     <p>
-      Só os necessários para manter você conectado (a sessão da conta). O navegador também guarda o que você salva sem
-      conta e se você dispensou o convite para instalar o app.
+      Os necessários para manter você conectado (a sessão da conta) e, só se você aceitar, os do Google Analytics. O
+      navegador também guarda o que você salva sem conta, se você dispensou o convite para instalar o app e a sua
+      escolha sobre as estatísticas.
+    </p>
+    <p v-if="analytics.enabled">
+      Estatísticas de visitas:
+      {{
+        analytics.choice.value === 'sim' ? 'aceitas' : analytics.choice.value === 'nao' ? 'recusadas' : 'sem resposta'
+      }}.
+      <button type="button" class="link" @click="analytics.set(analytics.choice.value === 'sim' ? 'nao' : 'sim')">
+        {{ analytics.choice.value === 'sim' ? 'Recusar' : 'Aceitar' }}
+      </button>
     </p>
 
     <h2>Seus direitos e como excluir a conta</h2>
