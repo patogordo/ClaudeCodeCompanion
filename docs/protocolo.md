@@ -41,7 +41,7 @@ batem e que os hooks só mandam comandos que existem.
 | `look ESTADO N RRGGBB [RRGGBB]` | Cor e animação de um estado (a partir do 1.3.0), guardadas na flash. `N` é a animação (tabela abaixo); a segunda cor só vale no alternar e, sem ela, repete a primeira. No apagado, as cores podem ficar de fora |
 | `look ESTADO reset` | Volta o estado à cor e à animação de fábrica |
 | `sound LUGAR N` | Som de um estado ou do lembrete (a partir do 1.4.0), guardado na flash. `LUGAR` é um estado ou `here` (a risadinha "estou aqui"); `N` é um som de fábrica (tabela abaixo), 0 é silêncio |
-| `sound LUGAR tune N` | Guarda como som do lugar a música enviada com `new` e `+`, se chegaram exatamente N notas, até 24 |
+| `sound LUGAR tune N` | Guarda como som do lugar a música enviada com `new` e `+`, se chegaram exatamente N notas, até 300 (24 antes do 1.7.0) |
 | `sound LUGAR reset` | Volta o lugar ao som de fábrica |
 | `remind MIN VEZES` | De quanto em quanto tempo (1 a 60 min) e quantas vezes (0 a 10; 0 desliga) a risadinha toca parado em `done`, `question` ou `error` (a partir do 1.6.0), guardado na flash. `remind reset` volta a 2 min e 3 vezes |
 | `music N` | Toca a música N (1 a 34, a ordem de `SONGS` em `shared/protocol.ts`) com os olhos piscando; um toque no botão para |

@@ -14,7 +14,7 @@
 #include <esp_sleep.h>
 #include <mbedtls/md.h>
 
-#define FW_VERSION "1.6.0"
+#define FW_VERSION "1.7.0"
 #define BLE_NAME "Claude Companion"
 #define SERVICE_UUID "5d1e0000-23fd-4dbe-89ca-ba268b36c947"
 #define COMMAND_UUID "5d1e0001-23fd-4dbe-89ca-ba268b36c947"
@@ -73,7 +73,7 @@ const int SOUND_COUNT = sizeof SOUNDS / sizeof *SOUNDS;
 enum Slot { HERE = STATE_COUNT, SLOT_COUNT };
 const char *SLOT_NAMES[SLOT_COUNT] = {"idle", "thinking", "done", "question", "error", "here"};
 const uint8_t DEFAULT_SOUNDS[SLOT_COUNT] = {0, 0, 1, 3, 2, 4};
-const int SOUND_MAX = 24;  // SOUND_MAX em shared/protocol.ts (há teste)
+const int SOUND_MAX = 300;  // SOUND_MAX em shared/protocol.ts (há teste); igual ao TUNE_MAX: cabe qualquer música salva
 Note melodies[SLOT_COUNT][SOUND_MAX + 1];
 const Note *sounds[SLOT_COUNT];
 // A risadinha: a cada remindMin minutos parado em pronto, dúvida ou erro, e só remindMax vezes, para não incomodar
@@ -548,7 +548,7 @@ void handle(String cmd) {
     } else if (s < SLOT_COUNT && !strcmp(how, "tune") && n == tuneCount && n >= 1 && n <= SOUND_MAX) {
       memcpy(melodies[s], tune, (n + 1) * sizeof(Note));  // com o {0, 0} do fim
       sounds[s] = melodies[s];
-      prefs.putBytes(key, melodies[s], n * sizeof(Note));
+      if (!prefs.putBytes(key, melodies[s], n * sizeof(Note))) Serial.println("sem espaço na flash: o som vale até desligar");
     } else {
       Serial.printf("sound inválido: %s\n", cmd.c_str());
     }

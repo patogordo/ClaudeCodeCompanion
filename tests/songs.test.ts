@@ -89,7 +89,7 @@ test('o som de um estado: de fábrica é um comando; a melodia vai como música 
   const full = soundCommands('question', { bpm: 60, notes: 'C#6:15 '.repeat(SOUND_MAX) })
   assert.ok(full.every(c => c.length <= 31))
   assert.equal(full.at(-1), `sound question tune ${SOUND_MAX}`)
-  assert.throws(() => soundCommands('done', { bpm: 120, notes: 'A4:1 '.repeat(SOUND_MAX + 1) }), /até 24/)
+  assert.throws(() => soundCommands('done', { bpm: 120, notes: 'A4:1 '.repeat(SOUND_MAX + 1) }), /máximo é 300/)
 })
 
 test('o que foi tocado no teclado vira notas: durações em semicolcheias e intervalos como pausas', () => {

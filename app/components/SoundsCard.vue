@@ -45,27 +45,49 @@ async function applyRemind() {
 }
 
 const isDefault = (s: SoundSlot) => JSON.stringify(sounds.value[s]) === JSON.stringify(DEFAULT_SOUNDS[s])
+// A música salva que está neste som (copiada dela e sem mudanças no teclado)
+const songOf = (s: SoundSlot) => {
+  const v = sounds.value[s]
+  return typeof v === 'number' ? undefined : songs.value.find(x => x.bpm === v.bpm && x.notes === v.notes)
+}
 const summary = (s: SoundSlot) => {
   const v = sounds.value[s]
-  return typeof v === 'number' ? SOUNDS[v] : 'Melodia sua'
+  return typeof v === 'number' ? SOUNDS[v] : (songOf(s)?.name ?? 'Melodia sua')
+}
+// Até o firmware 1.6.0, o som de um estado levava só 24 notas
+const oldFirmware = computed(() => {
+  const [a = 0, b = 0] = (status.value?.fw ?? '').split('.').map(Number)
+  return !!status.value && a * 100 + b < 107
+})
+
+// O valor do seletor: um som de fábrica ("3"), uma música salva ("song:Nome") ou a melodia do teclado
+const choice = (s: SoundSlot) => {
+  const v = sounds.value[s]
+  if (typeof v === 'number') return String(v)
+  const song = songOf(s)
+  return song ? `song:${song.name}` : 'melodia'
 }
 
-function pick(s: SoundSlot, value: string) {
-  sounds.value[s] = value === 'melodia' ? { bpm: 120, notes: '' } : Number(value)
-}
-
-function copySong(s: SoundSlot, event: Event) {
+function pick(s: SoundSlot, event: Event) {
   const select = event.target as HTMLSelectElement
-  const song = songs.value.find(x => x.name === select.value)
-  select.value = ''
+  if (select.value.startsWith('song:')) return useSong(s, select.value.slice(5), select)
+  sounds.value[s] = select.value === 'melodia' ? { bpm: 120, notes: '' } : Number(select.value)
+}
+
+async function useSong(s: SoundSlot, name: string, select: HTMLSelectElement) {
+  const song = songs.value.find(x => x.name === name)
   if (!song) return
   const n = songNotes(song).length
-  if (n > SOUND_MAX) {
-    notice.value = `"${song.name}" tem ${n} notas; o som de um estado leva até ${SOUND_MAX}. Grave uma no teclado.`
+  if (n > SOUND_MAX || (ready.value && oldFirmware.value && n > 24)) {
+    notice.value = oldFirmware.value
+      ? `"${song.name}" tem ${n} notas; este firmware (${status.value?.fw}) leva até 24 no som de um estado. Grave a versão 1.7.0 ou mais nova.`
+      : `"${song.name}" tem ${n} notas; o som de um estado leva até ${SOUND_MAX}.`
+    select.value = choice(s)
     return
   }
   sounds.value[s] = { bpm: song.bpm, notes: song.notes }
-  notice.value = `${SOUND_SLOT_LABEL[s]}: "${song.name}" copiada. Falta aplicar.`
+  if (ready.value) await apply(s)
+  else notice.value = `${SOUND_SLOT_LABEL[s]}: "${song.name}" escolhida. Conecte o Companion e toque em Aplicar.`
 }
 
 async function apply(s: SoundSlot) {
@@ -87,8 +109,8 @@ async function reset(s: SoundSlot) {
 <template>
   <div>
     <p class="text-sm text-body">
-      Escolha um som de fábrica, silêncio ou componha uma melodia de até {{ SOUND_MAX }} notas no teclado. Aplicar manda
-      ao Companion, que guarda mesmo depois de desligar (firmware 1.4.0 ou mais novo). Pronto e erro tocam sempre; os
+      Escolha um som de fábrica, silêncio, uma das suas músicas ou componha uma melodia no teclado. Aplicar manda ao
+      Companion, que guarda mesmo depois de desligar (firmware 1.4.0 ou mais novo). Pronto e erro tocam sempre; os
       outros, só ao entrar no estado.
     </p>
     <p v-if="notice" class="note mt-3" role="status">{{ notice }}</p>
@@ -99,26 +121,19 @@ async function reset(s: SoundSlot) {
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
             <label class="label" :for="`sound-${s}`">Som</label>
-            <select
-              :id="`sound-${s}`"
-              class="input"
-              :value="typeof sounds[s] === 'number' ? String(sounds[s]) : 'melodia'"
-              @change="pick(s, ($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="(name, i) in SOUNDS" :key="name" :value="String(i)">{{ name }}</option>
-              <option value="melodia">Melodia sua (no teclado)</option>
-            </select>
-          </div>
-          <div v-if="typeof sounds[s] !== 'number' && songs.length">
-            <label class="label" :for="`copy-${s}`">Copiar de uma música salva</label>
-            <select :id="`copy-${s}`" class="input" value="" @change="copySong(s, $event)">
-              <option value="" disabled>Escolha uma</option>
-              <option v-for="song in songs" :key="song.name" :value="song.name">{{ song.name }}</option>
+            <select :id="`sound-${s}`" class="input" :value="choice(s)" @change="pick(s, $event)">
+              <optgroup label="De fábrica">
+                <option v-for="(name, i) in SOUNDS" :key="name" :value="String(i)">{{ name }}</option>
+              </optgroup>
+              <optgroup v-if="songs.length" label="Suas músicas">
+                <option v-for="song in songs" :key="song.name" :value="`song:${song.name}`">{{ song.name }}</option>
+              </optgroup>
+              <option value="melodia">Compor no teclado</option>
             </select>
           </div>
         </div>
         <PianoKeyboard
-          v-if="typeof sounds[s] !== 'number'"
+          v-if="choice(s) === 'melodia'"
           :model-value="sounds[s] as { bpm: number; notes: string }"
           @update:model-value="sounds[s] = $event"
           class="mt-3"

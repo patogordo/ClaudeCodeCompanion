@@ -186,7 +186,7 @@ export const SOUND_SLOT_LABEL: Record<SoundSlot, string> = {
   here: 'Estou aqui (o lembrete)',
 }
 export const SOUNDS = ['Silêncio', 'Pronto', 'Erro', 'Dúvida', 'Risadinha', 'Bipe', 'Ligar', 'Desligar'] as const
-export const SOUND_MAX = 24 // notas da melodia de um estado; SOUND_MAX no firmware
+export const SOUND_MAX = 300 // notas da melodia de um estado (firmware 1.7.0; antes, 24); SOUND_MAX no firmware
 export type Sound = number | { bpm: number; notes: string }
 export const DEFAULT_SOUNDS: Record<SoundSlot, Sound> = {
   idle: 0,
