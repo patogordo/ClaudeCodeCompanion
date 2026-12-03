@@ -32,7 +32,7 @@ batem e que os hooks só mandam comandos que existem.
 | `idle` | Repouso: LEDs apagados (o difusor deixa os olhos brancos) |
 | `thinking` | Pensando: os olhos alternam entre amarelo e laranja vibrante |
 | `done` | Pronto: verde, com dois bipes subindo |
-| `question` | Dúvida: azul pulsando |
+| `question` | Dúvida: azul pulsando, com três bipes (tum, tum, tim?) |
 | `error` | Erro: vermelho, com dois bipes descendo |
 | `vol N` | Volume de 0 a 100 (0 é mudo). Bipa para conferir e fica guardado na flash |
 | `bri N` | Brilho de 5 a 100. Fica guardado na flash |
@@ -44,6 +44,9 @@ batem e que os hooks só mandam comandos que existem.
 | `tune N` | Toca a música enviada se chegaram exatamente N notas; senão, faz o som de erro. Some ao desligar |
 | `off` | Desliga (deep sleep). Para ligar, segure o botão por 1 s |
 | `status` | Só na serial: imprime o status (no BLE, leia a característica de status) |
+
+Parado em `done`, `question` ou `error`, o Companion dá uma risadinha ("estou aqui!") a cada 2 min, até 3 vezes. Um
+novo estado zera a contagem; volume 0 deixa tudo mudo.
 
 Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: ...`.
 

@@ -22,7 +22,7 @@ export const STATE_INFO: Record<State, { label: string; hint: string; when: stri
   done: { label: 'Pronto', hint: 'Verde, com som', when: 'O Claude termina a resposta' },
   question: {
     label: 'Dúvida',
-    hint: 'Azul pulsando',
+    hint: 'Azul pulsando, com som',
     when: 'O Claude pede permissão, faz uma pergunta ou apresenta um plano',
   },
   error: { label: 'Erro', hint: 'Vermelho, com som', when: 'Um comando falha ou a API dá erro' },

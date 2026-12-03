@@ -9,7 +9,7 @@
 #include <Preferences.h>
 #include <esp_sleep.h>
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 #define BLE_NAME "Claude Companion"
 #define SERVICE_UUID "5d1e0000-23fd-4dbe-89ca-ba268b36c947"
 #define COMMAND_UUID "5d1e0001-23fd-4dbe-89ca-ba268b36c947"
@@ -48,6 +48,11 @@ const Note SND_OFF[] = {{1047, 70}, {784, 70}, {659, 70}, {523, 220}, {0, 0}};
 const Note SND_DONE[] = {{1319, 70}, {0, 30}, {1760, 160}, {0, 0}};
 const Note SND_ERROR[] = {{330, 120}, {0, 40}, {220, 280}, {0, 0}};
 const Note SND_BEEP[] = {{1047, 60}, {0, 0}};
+const Note SND_QUESTION[] = {{1175, 80}, {0, 60}, {1175, 80}, {0, 60}, {1568, 160}, {0, 0}};  // tum, tum, tim?
+// "Estou aqui!": uma risadinha quando o Claude espera por você há muito tempo
+const Note SND_HERE[] = {{1568, 50}, {0, 40}, {1760, 50}, {0, 40}, {1568, 50}, {0, 40}, {2093, 90}, {0, 0}};
+const uint32_t REMIND_MS = 2 * 60 * 1000;  // a cada 2 min parado em pronto, dúvida ou erro
+const int REMIND_MAX = 3;                  // e só 3 vezes, para não incomodar quem saiu da mesa
 const Rgb PARTY[] = {RED, ORANGE, GREEN, BLUE, {190, 0, 255}, WHITE};
 #include "songs.h"
 
@@ -258,10 +263,16 @@ void readSerial() {
   }
 }
 
+uint32_t stateSince = 0;
+int reminders = 0;
+
 void setState(State s) {
   if (s == DONE && !music) play(SND_DONE);
   if (s == ERROR && !music) play(SND_ERROR);
+  if (s == QUESTION && state != QUESTION && !music) play(SND_QUESTION);  // a permissão e a pergunta chegam juntas
   state = s;
+  stateSince = millis();
+  reminders = 0;
   showCustom = false;
   publishStatus();
 }
@@ -462,6 +473,14 @@ void setup() {
   Serial.println(statusJson());
 }
 
+// Esperando por você (pronto, dúvida ou erro) há muito tempo: dá um sinal de vida
+void remind(uint32_t now) {
+  if (state == IDLE || state == THINKING || music || reminders >= REMIND_MAX) return;
+  if (now - stateSince < REMIND_MS * (reminders + 1)) return;
+  reminders++;
+  play(SND_HERE);
+}
+
 void loop() {
   uint32_t now = millis();
   Line line;
@@ -469,6 +488,7 @@ void loop() {
   readSerial();
   checkButton(now);
   soundTick(now);
+  remind(now);
 
   static uint32_t lastFrame = 0, lastBattery = 0;
   if (now - lastFrame >= 20) {

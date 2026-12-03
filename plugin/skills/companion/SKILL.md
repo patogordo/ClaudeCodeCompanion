@@ -13,7 +13,7 @@ Os hooks do plugin já mudam os olhos sozinhos a cada passo; use esta skill só 
 | Repouso (LEDs apagados: os olhos ficam brancos) | `companion send idle` |
 | Pensando (alternando entre amarelo e laranja) | `companion send thinking` |
 | Pronto (verde, com som) | `companion send done` |
-| Dúvida (azul pulsando) | `companion send question` |
+| Dúvida (azul pulsando, com som) | `companion send question` |
 | Erro (vermelho, com som) | `companion send error` |
 | Volume de 0 a 100 (bipa para conferir) | `companion send vol 40` |
 | Brilho de 5 a 100 | `companion send bri 60` |
