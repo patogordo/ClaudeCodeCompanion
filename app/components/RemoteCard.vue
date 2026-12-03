@@ -5,7 +5,7 @@
 import { NET_TEXT, netCommands } from '#shared/protocol'
 import type { Device } from '~/composables/useCompanion'
 
-const { ready, via, status, send, pair, devices, loadDevices, connectRemote, conn } = useCompanion()
+const { ready, via, status, send, pair, devices, loadDevices } = useCompanion()
 const { me } = useMe()
 const ssid = ref('')
 const pass = ref('')
@@ -16,12 +16,6 @@ const notice = ref('')
 const removing = ref<Device | null>(null)
 const local = computed(() => ready.value && via.value !== 'internet')
 const linked = computed(() => devices.value.some(d => d.id === status.value?.id))
-
-watch(
-  () => me.value?.account?.id,
-  id => (id ? loadDevices() : (devices.value = [])),
-  { immediate: true },
-)
 
 async function save() {
   busy.value = true
@@ -129,15 +123,6 @@ async function unlink() {
           class="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-raised p-3"
         >
           <span class="min-w-0 flex-1 font-medium">{{ d.name }}</span>
-          <button
-            v-if="!ready"
-            type="button"
-            class="btn-ghost"
-            :disabled="conn === 'connecting'"
-            @click="connectRemote(d)"
-          >
-            <AppIcon name="cloud" class="size-4" /> Conectar pela internet
-          </button>
           <button type="button" class="btn-ghost" :aria-label="`Tirar ${d.name} da conta`" @click="removing = d">
             <AppIcon name="trash" class="size-4" />
           </button>

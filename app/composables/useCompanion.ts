@@ -10,6 +10,7 @@ import {
   type State,
   type Status,
 } from '#shared/protocol'
+import type { Via } from '~/utils/autoConnect'
 
 export type Conn =
   'idle' | 'unsupported' | 'connecting' | 'ready' | 'lost' | 'failed' | 'noBridge' | 'bridgeEmpty' | 'remoteOff'
@@ -21,10 +22,14 @@ export const CONN_TEXT: Record<Conn, string> = {
   ready: 'Conectado',
   lost: 'A conexão caiu. O Companion está ligado e por perto?',
   failed: 'Não deu para conectar. Ligue o Companion (segure o botão por 1 s) e tente de novo.',
-  noBridge: 'Ponte não encontrada. Abra o Claude Code com o plugin, ou rode plugin/bin/companion bridge.',
+  noBridge:
+    'A ponte não respondeu neste aparelho. Ela roda no computador com o Claude Code e o plugin (ou plugin/bin/companion bridge).',
   bridgeEmpty: 'A ponte está rodando, mas o Companion não respondeu. Ele está ligado?',
   remoteOff: 'O Companion está fora da internet. Ele está ligado e no Wi-Fi?',
 }
+const VIA_TEXT: Record<Via, string> = { ble: 'pelo Bluetooth', bridge: 'pela ponte', internet: 'pela internet' }
+const VIA_KEY = 'companion.via' // o último jeito que conectou, neste navegador
+const DEVICE_KEY = 'companion.device' // o último Companion usado pela internet
 export interface Device {
   id: string
   name: string
@@ -34,9 +39,15 @@ const BRIDGE = 'http://localhost:47321' // a ponte do plugin (plugin/bin/compani
 const conn = ref<Conn>('idle')
 const status = ref<Status | null>(null)
 const preview = ref<State>('thinking') // sem conexão, os botões mudam só os olhos da tela
-const via = ref<'ble' | 'bridge' | 'internet' | null>(null)
+const via = ref<Via | null>(null)
+const pending = ref<Via | null>(null) // o jeito que está tentando conectar
 const devices = ref<Device[]>([]) // os Companions ligados à conta, para o acesso pela internet
+const remoteId = ref('') // o escolhido para conectar pela internet
 const remote = ref<Device | null>(null) // o que está conectado pela internet
+const autoNote = ref('') // a conexão automática não deu: espera o clique
+const hint = ref<Via | null>(null) // o botão do último jeito, em destaque
+let autoDone = false // uma tentativa automática por abertura da página
+let cancelled = false
 const volume = ref(60)
 const brightness = ref(40)
 const hasBluetooth = ref(true)
@@ -90,33 +101,74 @@ async function refresh() {
   }
 }
 
-async function connect() {
+function start(v: Via) {
+  pending.value = v
+  autoNote.value = ''
+  hint.value = null
+  status.value = null
   conn.value = 'connecting'
+}
+
+function remember(v: Via) {
+  localStorage.setItem(VIA_KEY, v)
+  if (v === 'internet') localStorage.setItem(DEVICE_KEY, remote.value!.id)
+}
+
+async function connect() {
+  start('ble')
   try {
-    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE_UUID] }] })
-    device.addEventListener('gattserverdisconnected', onLost)
-    const server = await device.gatt!.connect()
-    const service = await server.getPrimaryService(SERVICE_UUID)
-    commandChar = await service.getCharacteristic(COMMAND_UUID)
-    statusChar = await service.getCharacteristic(STATUS_UUID)
-    statusChar.addEventListener('characteristicvaluechanged', () => refresh())
-    await statusChar.startNotifications()
-    via.value = 'ble'
-    await refresh()
-    conn.value = 'ready'
+    await attach(await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE_UUID] }] }))
   } catch (e) {
     // fechar a janela de escolha do navegador não é erro
     conn.value = (e as DOMException).name === 'NotFoundError' ? 'idle' : 'failed'
   }
 }
 
+// Sem clique, o Web Bluetooth só alcança um Companion já permitido (getDevices, que nem todo navegador tem) e só
+// depois de vê-lo anunciando. false: não dá para tentar sozinho
+async function connectKnownBle(): Promise<boolean> {
+  const [known] = (await navigator.bluetooth?.getDevices?.().catch(() => [])) ?? []
+  if (!known?.watchAdvertisements) return false
+  start('ble')
+  const stop = new AbortController()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(reject, 8000)
+      known.addEventListener('advertisementreceived', () => (clearTimeout(timer), resolve()), { once: true })
+      known.watchAdvertisements({ signal: stop.signal }).catch(reject)
+    })
+    stop.abort()
+    if (conn.value === 'connecting') await attach(known) // senão, foi cancelado
+  } catch {
+    stop.abort()
+    if (conn.value === 'connecting') conn.value = 'failed'
+  }
+  return true
+}
+
+async function attach(d: BluetoothDevice) {
+  device = d
+  device.addEventListener('gattserverdisconnected', onLost)
+  const server = await device.gatt!.connect()
+  const service = await server.getPrimaryService(SERVICE_UUID)
+  commandChar = await service.getCharacteristic(COMMAND_UUID)
+  statusChar = await service.getCharacteristic(STATUS_UUID)
+  statusChar.addEventListener('characteristicvaluechanged', () => refresh())
+  await statusChar.startNotifications()
+  via.value = 'ble'
+  await refresh()
+  conn.value = 'ready'
+  remember('ble')
+}
+
 // Pela ponte: pergunta o status a cada segundo (a ponte não avisa quando muda) e só dá a conexão por perdida depois de
 // 3 perguntas seguidas sem resposta
 async function connectBridge() {
-  conn.value = 'connecting'
+  start('bridge')
   misses = 0
   try {
     const s = parseStatus(await (await fetch(`${BRIDGE}/status`)).text())
+    if (conn.value !== 'connecting') return // cancelado
     if (!s) {
       conn.value = 'bridgeEmpty'
       return
@@ -124,19 +176,27 @@ async function connectBridge() {
     via.value = 'bridge'
     show(s)
     conn.value = 'ready'
-    while (via.value === 'bridge') {
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      if (via.value === 'bridge') await refresh()
-    }
+    remember('bridge')
   } catch {
-    conn.value = 'noBridge'
+    if (conn.value === 'connecting') conn.value = 'noBridge'
+    return
+  }
+  void poll('bridge', 1000)
+}
+
+// Pergunta o status enquanto a conexão é a mesma; com a aba escondida, não pergunta
+async function poll(v: Via, ms: number) {
+  while (via.value === v) {
+    await new Promise(resolve => setTimeout(resolve, ms))
+    if (via.value === v && !document.hidden) await refresh()
   }
 }
 
-// Pela internet: o status retido no broker, perguntado a cada 4 s
+// Pela internet: o status retido no broker, perguntado a cada 10 s (o plano gratuito do broker conta as mensagens)
 async function refreshRemote() {
   try {
     const r = await $fetch<{ online: boolean; status?: Status }>(`/api/devices/${remote.value!.id}/status`)
+    if (via.value !== 'internet') return // cancelado ou desconectado enquanto esperava
     if (r.online && r.status) {
       misses = 0
       show(r.status)
@@ -151,17 +211,21 @@ async function refreshRemote() {
 }
 
 async function connectRemote(d: Device) {
-  conn.value = 'connecting'
+  start('internet')
   misses = 0
   remote.value = d
   via.value = 'internet'
   await refreshRemote()
   if (via.value !== 'internet') return
-  conn.value = 'ready'
-  while (via.value === 'internet') {
-    await new Promise(resolve => setTimeout(resolve, 4000))
-    if (via.value === 'internet') await refreshRemote()
+  if (!status.value) {
+    // a API não respondeu
+    via.value = null
+    conn.value = 'failed'
+    return
   }
+  conn.value = 'ready'
+  remember('internet')
+  void poll('internet', 10_000)
 }
 
 async function loadDevices() {
@@ -170,6 +234,31 @@ async function loadDevices() {
   } catch {
     devices.value = [] // sem conta
   }
+  remoteId.value = pickDevice(devices.value, remoteId.value || localStorage.getItem(DEVICE_KEY))?.id ?? ''
+}
+
+// Ao abrir o painel, tenta uma vez o último jeito que conectou (e a internet, se ele falhar). Não deu: fica uma
+// mensagem calma e o botão em destaque, sem novas tentativas
+async function autoConnect() {
+  if (autoDone || via.value || conn.value === 'connecting') return
+  autoDone = true
+  cancelled = false
+  const last = localStorage.getItem(VIA_KEY) as Via | null
+  const d = devices.value.find(x => x.id === remoteId.value)
+  for (const v of autoPlan(last, !!d)) {
+    if (cancelled) return
+    if (v === 'ble' && !(await connectKnownBle())) {
+      hint.value = 'ble' // o navegador precisa do clique
+      return
+    }
+    if (v === 'bridge') await connectBridge()
+    if (v === 'internet') await connectRemote(d!)
+    if (via.value) return // conectou
+  }
+  if (cancelled || !last) return
+  conn.value = 'idle' // o erro de uma tentativa automática não aparece
+  autoNote.value = `Não conectou automaticamente ${VIA_TEXT[last]}. Escolha como conectar.`
+  hint.value = last
 }
 
 // Depois do pair, o status local traz o id e a chave por 10 s: lê uma vez e manda tirar
@@ -183,8 +272,10 @@ async function pair(): Promise<{ id: string; key: string } | null> {
   return parsePair(text)
 }
 
+// Também cancela uma tentativa em andamento
 function disconnect() {
-  if (via.value === 'ble') {
+  cancelled = true
+  if (via.value === 'ble' || pending.value === 'ble') {
     device?.removeEventListener('gattserverdisconnected', onLost)
     device?.gatt?.disconnect()
   }
@@ -224,11 +315,13 @@ export function useCompanion() {
     return `${s.bat}% · ${volts} V`
   })
   const connText = computed(() =>
-    ready.value && via.value === 'bridge'
-      ? 'Conectado pela ponte'
-      : ready.value && via.value === 'internet'
-        ? `Conectado pela internet a ${remote.value?.name}`
-        : CONN_TEXT[conn.value],
+    autoNote.value
+      ? autoNote.value
+      : ready.value && via.value
+        ? `Conectado ${VIA_TEXT[via.value]}${via.value === 'internet' ? ` a ${remote.value?.name}` : ''}`
+        : conn.value === 'connecting' && pending.value
+          ? `Conectando ${VIA_TEXT[pending.value]}…`
+          : CONN_TEXT[conn.value],
   )
   return {
     conn,
@@ -245,7 +338,10 @@ export function useCompanion() {
     connect,
     connectBridge,
     connectRemote,
+    autoConnect,
     devices,
+    remoteId,
+    hint,
     loadDevices,
     pair,
     disconnect,

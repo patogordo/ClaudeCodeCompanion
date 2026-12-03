@@ -55,8 +55,14 @@ set (o Atlas já é; o `docker-compose.yml` sobe um de um nó). Excluir a conta 
 
 O Companion entra no Wi-Fi e no broker MQTT (CloudAMQP) pelo cartão Wi-Fi e acesso remoto do painel: conectado pelo
 USB ou pelo BLE, o painel busca o broker em `/api/devices/provision`, manda tudo ao Companion (`netCommands`), lê o id e
-a chave pelo `pair` e liga o Companion à conta. Depois, o botão Conectar pela internet faz o painel inteiro funcionar
-pela API (`useCompanion`, `via === 'internet'`). Formato das mensagens em `docs/protocolo.md`.
+a chave pelo `pair` e liga o Companion à conta. Depois, o botão Conectar pela internet (no cartão de conexão, ao lado
+do Bluetooth e da ponte) faz o painel inteiro funcionar pela API (`useCompanion`, `via === 'internet'`), perguntando o
+status a cada 10 s só com a aba visível.
+
+O painel lembra, neste navegador, o último jeito que conectou (e o Companion da internet) e, ao abrir, tenta esse
+jeito uma vez sozinho, caindo para a internet se a conta tiver um Companion (`app/utils/autoConnect.ts`). Não deu:
+mostra uma mensagem calma e destaca o botão, sem novas tentativas. O Bluetooth só reconecta sozinho em navegador com
+`getDevices` (no Chrome, ainda atrás de uma flag); nos outros, o botão fica em destaque esperando o clique. Formato das mensagens em `docs/protocolo.md`.
 
 O mesmo vale para o Claude: em Claude (app do celular ou claude.ai) → Configurações → Conectores → Adicionar conector
 personalizado, cole `https://companion.imrocha.dev/api/mcp`. O Claude registra o cliente sozinho (registro dinâmico),

@@ -26,7 +26,8 @@ import { looksSchema, soundsSchema } from '#shared/library'
 useHead({ title: 'Painel · Claude Code Companion' })
 
 const c = useCompanion()
-const { conn, connText, status, ready, face, battery, volume, brightness, hasBluetooth, via } = c
+const { conn, connText, status, ready, face, battery, volume, brightness, hasBluetooth, via, devices, remoteId, hint } =
+  c
 const { me } = useMe()
 const { cloud, load, loaded } = useLibrary()
 
@@ -60,7 +61,24 @@ const faceLook = computed(() =>
 
 const flipLeft = computed(() => !!((status.value?.flip ?? 0) & 1))
 const flipRight = computed(() => !!((status.value?.flip ?? 0) & 2))
-const bad = computed(() => ['unsupported', 'lost', 'failed', 'noBridge', 'bridgeEmpty'].includes(conn.value))
+const bad = computed(() => ['lost', 'failed', 'bridgeEmpty', 'remoteOff'].includes(conn.value))
+const hinted = 'ring-2 ring-white/80 ring-offset-2 ring-offset-band'
+
+// Os Companions da conta (para a internet) e, quando a conta já se sabe, a conexão automática
+watch(
+  () => (me.value ? (me.value.account?.id ?? '') : null),
+  async id => {
+    if (id === null) return
+    if (id) await c.loadDevices()
+    else devices.value = []
+    c.autoConnect()
+  },
+  { immediate: true },
+)
+function connectInternet() {
+  const d = devices.value.find(x => x.id === remoteId.value)
+  if (d) c.connectRemote(d)
+}
 
 async function loadLibrary() {
   try {
@@ -139,11 +157,20 @@ const SECTIONS = [
               </template>
             </p>
             <div class="mt-5 grid gap-2">
-              <template v-if="!ready">
+              <button
+                v-if="conn === 'connecting'"
+                type="button"
+                class="btn border border-white/20 text-white hover:bg-white/10"
+                @click="c.disconnect"
+              >
+                Cancelar
+              </button>
+              <template v-else-if="!ready">
                 <button
                   type="button"
                   class="btn-primary"
-                  :disabled="!hasBluetooth || conn === 'connecting'"
+                  :class="hint === 'ble' && hinted"
+                  :disabled="!hasBluetooth"
                   @click="c.connect"
                 >
                   <AppIcon name="bluetooth" class="size-4" /> Conectar pelo Bluetooth
@@ -151,11 +178,29 @@ const SECTIONS = [
                 <button
                   type="button"
                   class="btn border border-white/20 text-white hover:bg-white/10"
-                  :disabled="conn === 'connecting'"
+                  :class="hint === 'bridge' && hinted"
                   @click="c.connectBridge"
                 >
                   <AppIcon name="plug" class="size-4" /> Conectar pela ponte
                 </button>
+                <template v-if="devices.length">
+                  <select
+                    v-if="devices.length > 1"
+                    v-model="remoteId"
+                    class="input border-white/20 bg-transparent text-white"
+                    aria-label="Companion para conectar pela internet"
+                  >
+                    <option v-for="d in devices" :key="d.id" :value="d.id" class="text-text">{{ d.name }}</option>
+                  </select>
+                  <button
+                    type="button"
+                    class="btn border border-white/20 text-white hover:bg-white/10"
+                    :class="hint === 'internet' && hinted"
+                    @click="connectInternet"
+                  >
+                    <AppIcon name="cloud" class="size-4" /> Conectar pela internet
+                  </button>
+                </template>
               </template>
               <button
                 v-else
