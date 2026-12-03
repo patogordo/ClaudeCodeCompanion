@@ -14,6 +14,7 @@ import { uploadCommands } from '#shared/songs'
 // ou o claude.ai mandam no Companion pela internet. O token vem do OAuth do Better Auth (plugin mcp); sem token, 401
 // com o WWW-Authenticate que leva o Claude ao login. Os comandos passam pelo mesmo sendRemote do painel.
 const VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25']
+const SITE = process.env.NUXT_SITE_URL || 'https://companion.imrocha.dev'
 const HEX = '^#?[0-9a-fA-F]{6}$'
 const companion = { type: 'string', description: 'Nome ou id do Companion; sem ele, o primeiro da conta' }
 
@@ -175,7 +176,16 @@ async function answer(msg: Rpc, userId: string): Promise<object> {
       return ok({
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS.at(-1),
         capabilities: { tools: {} },
-        serverInfo: { name: 'claude-code-companion', version: '1.0.0' },
+        serverInfo: {
+          name: 'claude-code-companion',
+          title: 'Claude Code Companion',
+          version: '1.0.0',
+          websiteUrl: SITE,
+          icons: [
+            { src: `${SITE}/icon-192.png`, mimeType: 'image/png', sizes: ['192x192'] },
+            { src: `${SITE}/logo.svg`, mimeType: 'image/svg+xml', sizes: ['any'] },
+          ],
+        },
         instructions: 'Controla o Claude Code Companion, o robozinho de mesa com olhos de LED, pela internet.',
       })
     }
