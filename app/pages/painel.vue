@@ -3,6 +3,8 @@
 // e os superpoderes, ajusta volume e brilho, testa os estados, toca músicas e guarda presets. Funciona sem conta; com
 // conta, suas músicas e presets ficam na nuvem.
 import {
+  ANIM_INFO,
+  DEFAULT_LOOKS,
   SONGS,
   STATES,
   STATE_INFO,
@@ -10,9 +12,13 @@ import {
   colorCommand,
   flipCommand,
   hex,
+  isDefaultLook,
   musicCommand,
   volumeCommand,
+  type Look,
+  type State,
 } from '#shared/protocol'
+import { looksSchema } from '#shared/library'
 
 useHead({ title: 'Painel · Claude Code Companion' })
 
@@ -27,6 +33,19 @@ const songNotice = ref('')
 const presetNotice = ref('')
 const libraryNotice = ref('')
 const powerOpen = ref(false)
+
+// A cor e a animação de cada estado. O status não traz os looks: o painel guarda a sua cópia neste navegador.
+const LOOKS_KEY = 'companion.looks'
+const looks = ref<Record<State, Look>>(structuredClone(DEFAULT_LOOKS))
+onMounted(() => {
+  const saved = looksSchema.safeParse(JSON.parse(localStorage.getItem(LOOKS_KEY) ?? 'null'))
+  if (saved.success) looks.value = saved.data
+})
+watch(looks, v => localStorage.setItem(LOOKS_KEY, JSON.stringify(v)), { deep: true })
+// Na tela, as cores de fábrica são as do site; o look só entra quando foi mudado
+const faceLook = computed(() =>
+  face.value !== 'off' && !isDefaultLook(face.value, looks.value[face.value]) ? looks.value[face.value] : undefined,
+)
 
 const flipLeft = computed(() => !!((status.value?.flip ?? 0) & 1))
 const flipRight = computed(() => !!((status.value?.flip ?? 0) & 2))
@@ -48,6 +67,7 @@ watch(
 
 const SECTIONS = [
   { id: 'olhos', label: 'Olhos' },
+  { id: 'estados', label: 'Estados' },
   { id: 'presets', label: 'Presets' },
   { id: 'musicas', label: 'Músicas' },
   { id: 'suas-musicas', label: 'Suas músicas' },
@@ -57,8 +77,10 @@ const SECTIONS = [
 </script>
 
 <template>
-  <div class="wrap py-6 lg:py-10">
-    <div class="flex flex-wrap items-end justify-between gap-4">
+  <!-- No desktop, o painel ocupa a tela abaixo do cabeçalho e cada coluna rola sozinha; o rodapé fica logo abaixo.
+       No celular, uma coluna só, com a rolagem da página. -->
+  <div class="wrap py-6 lg:flex lg:h-[calc(100dvh-4rem-1px)] lg:flex-col lg:pt-8 lg:pb-4">
+    <div class="flex shrink-0 flex-wrap items-end justify-between gap-4">
       <div class="min-w-0">
         <h1 class="display text-4xl sm:text-5xl">Painel</h1>
         <p class="mt-2 flex items-start gap-2 text-sm text-muted">
@@ -79,14 +101,19 @@ const SECTIONS = [
         }}</a>
       </nav>
     </div>
-    <p v-if="libraryNotice" class="note mt-4" role="status">{{ libraryNotice }}</p>
+    <p v-if="libraryNotice" class="note mt-4 shrink-0" role="status">{{ libraryNotice }}</p>
 
-    <div class="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+    <div
+      class="mt-6 grid grid-cols-1 items-start gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]"
+    >
       <!-- O Companion: rosto, conexão, som e luz -->
-      <aside class="grid grid-cols-1 gap-4 lg:sticky lg:top-24" aria-label="Seu Companion">
+      <aside
+        class="grid grid-cols-1 gap-4 lg:relative lg:max-h-full lg:overflow-y-auto lg:overscroll-contain"
+        aria-label="Seu Companion"
+      >
         <section class="overflow-hidden rounded-3xl bg-band text-white">
           <div class="device-stage px-8 pt-8 pb-4">
-            <div class="mx-auto max-w-[280px]"><CompanionFace :face="face" /></div>
+            <div class="mx-auto max-w-[280px]"><CompanionFace :face="face" :look="faceLook" /></div>
           </div>
           <div class="px-6 pb-6">
             <p class="text-center" aria-live="polite">
@@ -94,7 +121,8 @@ const SECTIONS = [
               <template v-else>
                 <span class="display text-2xl">{{ STATE_INFO[face].label }}</span>
                 <span class="block text-sm text-white/65">
-                  {{ STATE_INFO[face].hint }}{{ ready ? '' : ' (prévia na tela)' }}
+                  {{ faceLook ? ANIM_INFO[faceLook.anim] : STATE_INFO[face].hint
+                  }}{{ ready ? '' : ' (prévia na tela)' }}
                 </span>
               </template>
             </p>
@@ -190,7 +218,7 @@ const SECTIONS = [
       </aside>
 
       <!-- Seções -->
-      <div class="grid min-w-0 grid-cols-1 gap-6">
+      <div class="grid min-w-0 grid-cols-1 gap-6 lg:relative lg:max-h-full lg:overflow-y-auto">
         <section id="olhos" class="card p-5 sm:p-6" aria-labelledby="olhos-h">
           <h2 id="olhos-h" class="display text-2xl">Olhos</h2>
           <h3 class="mt-5 font-semibold">Testar os estados</h3>
@@ -270,11 +298,21 @@ const SECTIONS = [
           </div>
         </section>
 
+        <section id="estados" class="card p-5 sm:p-6" aria-labelledby="estados-h">
+          <h2 id="estados-h" class="display text-2xl">Cores e animações dos estados</h2>
+          <div class="mt-3"><LooksCard v-model="looks" /></div>
+        </section>
+
         <section id="presets" class="card p-5 sm:p-6" aria-labelledby="presets-h">
           <h2 id="presets-h" class="display text-2xl">Presets</h2>
           <p v-if="presetNotice" class="note mt-3" role="status">{{ presetNotice }}</p>
           <div class="mt-4">
-            <PresetsCard v-model:top="topColor" v-model:bottom="bottomColor" v-model:notice="presetNotice" />
+            <PresetsCard
+              v-model:top="topColor"
+              v-model:bottom="bottomColor"
+              v-model:looks="looks"
+              v-model:notice="presetNotice"
+            />
           </div>
         </section>
 

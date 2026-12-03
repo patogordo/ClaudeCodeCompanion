@@ -15,6 +15,11 @@ import {
   parseStatus,
   volumeCommand,
   SONGS,
+  ANIMS,
+  DEFAULT_LOOKS,
+  isDefaultLook,
+  lookCommand,
+  lookResetCommand,
 } from '../shared/protocol.ts'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -100,4 +105,34 @@ test('volume e brilho saem dentro da faixa do firmware', () => {
 test('o portal lista as mesmas músicas do firmware', () => {
   const list = read('firmware/songs.h').match(/SONG_LIST\[\] = \{([^}]*)\}/)![1]!
   assert.equal(list.split(',').length, SONGS.length)
+})
+
+test('o look sai no formato do firmware, com as animações na mesma ordem', () => {
+  assert.ok(firmware.includes(`enum Anim { ${ANIMS.map(a => a.toUpperCase()).join(', ')}, ANIM_COUNT }`))
+  assert.equal(lookCommand('thinking', DEFAULT_LOOKS.thinking), 'look thinking 3 ffbe00 ff4800')
+  assert.equal(lookCommand('done', { anim: 'piscar', a: '#AABBCC', b: '#aabbcc' }), 'look done 4 aabbcc aabbcc')
+  assert.equal(lookResetCommand('error'), 'look error reset')
+  for (const s of STATES) assert.ok(lookCommand(s, { anim: 'alternar', a: '#ffffff', b: '#ffffff' }).length <= 31)
+  assert.ok(isDefaultLook('question', { ...DEFAULT_LOOKS.question }))
+  assert.equal(isDefaultLook('question', { ...DEFAULT_LOOKS.question, anim: 'fixo' }), false)
+})
+
+test('as cores de fábrica do portal são as do firmware', () => {
+  const rgb = (name: string) => {
+    const [r, g, b] = firmware
+      .match(new RegExp(`${name} = \\{(\\d+), (\\d+), (\\d+)\\}`))!
+      .slice(1)
+      .map(Number)
+    return '#' + [r, g, b].map(v => v!.toString(16).padStart(2, '0')).join('')
+  }
+  assert.deepEqual(
+    [
+      DEFAULT_LOOKS.thinking.a,
+      DEFAULT_LOOKS.thinking.b,
+      DEFAULT_LOOKS.done.a,
+      DEFAULT_LOOKS.question.a,
+      DEFAULT_LOOKS.error.a,
+    ],
+    ['YELLOW', 'ORANGE', 'GREEN', 'BLUE', 'RED'].map(rgb),
+  )
 })
