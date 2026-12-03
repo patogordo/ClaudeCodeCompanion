@@ -1,0 +1,215 @@
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+/* Tons quentes: papel creme e terracota no claro, carvão quente no escuro. As cores do produto são variáveis CSS
+   (trocam com o tema) e o Tailwind as usa pelos nomes abaixo (bg-bg, text-muted, bg-brand...). */
+:root {
+  --bg: #faf9f5;
+  --surface: #f5f0e8;
+  --surface-2: #efe9de;
+  --raised: #ffffff;
+  --line: #e6dfd8;
+  --text: #141413;
+  --body: #3d3d3a;
+  --muted: #6c6a64;
+  --brand: #cc785c;
+  --brand-hover: #b9664a;
+  --brand-ink: #a9583e; /* links e textos em terracota: contraste AA no creme */
+  --on-brand: #141413;
+  --danger: #b53b3b;
+  --ok: #2f7d4a;
+  --ink-band: #181715; /* faixa escura, igual nos dois temas */
+  --diffuser: #f4f1ea;
+  --clawd: #d97757;
+  --yellow: #ffbe00;
+  --orange: #ff4800;
+  --green: #00e65a;
+  --blue: #2f7bff;
+  --red: #ff1f1f;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181715;
+    --surface: #1f1e1b;
+    --surface-2: #252320;
+    --raised: #2a2825;
+    --line: #34322d;
+    --text: #faf9f5;
+    --body: #d8d4cc;
+    --muted: #a09d96;
+    --brand: #d97757;
+    --brand-hover: #e58b6c;
+    --brand-ink: #eb9a78;
+    --danger: #ff7a7a;
+    --ok: #6fd08f;
+    --ink-band: #100f0e;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-on-brand: var(--on-brand);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --color-band: var(--ink-band);
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 5rem;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+button,
+a,
+input,
+label,
+summary {
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+::selection {
+  background: color-mix(in srgb, var(--brand) 35%, transparent);
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold select-none;
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+  &:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+  }
+  .display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.14em] text-brand-ink uppercase;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-surface;
+  }
+  .btn-primary {
+    @apply btn bg-brand text-on-brand hover:bg-brand-hover;
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-transparent text-text hover:border-muted hover:bg-surface-2;
+  }
+  .btn-danger {
+    @apply btn border border-danger/50 bg-transparent text-danger hover:bg-danger/10;
+  }
+  .link {
+    @apply font-medium text-brand-ink underline decoration-brand/40 underline-offset-4 hover:decoration-brand-ink;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-text;
+  }
+  .input {
+    @apply block min-h-11 w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-base text-text placeholder:text-muted;
+    transition: border-color 0.15s ease;
+  }
+  .input:hover {
+    @apply border-muted;
+  }
+  .input:focus-visible {
+    outline-offset: 0;
+    border-color: var(--brand);
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted;
+  }
+  .note {
+    @apply rounded-xl bg-brand/10 px-3.5 py-3 text-sm text-text;
+  }
+  .error {
+    @apply text-sm text-danger;
+  }
+}
+
+/* Entrada da página: uma vez, ao carregar */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.enter > * {
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.enter > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+.enter > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+.enter > :nth-child(4) {
+  animation-delay: 0.24s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

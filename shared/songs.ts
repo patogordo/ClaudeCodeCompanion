@@ -1,5 +1,5 @@
-// Músicas que a pessoa pede a uma IA (com o SONG_PROMPT) e cola no portal. Ficam no localStorage e viajam num backup
-// JSON; o mesmo parseSongs lê a resposta da IA, o backup e o que está salvo.
+// Músicas que a pessoa pede a uma IA (com o SONG_PROMPT) e cola no portal. Ficam no localStorage ou na conta
+// (shared/library.ts) e viajam num backup JSON; o mesmo parseSongs lê a resposta da IA, o backup e o que está salvo.
 export interface Song {
   name: string
   bpm: number
@@ -78,14 +78,6 @@ export function parseSongs(text: string): Song[] {
     }
     return song
   })
-}
-
-// O mesmo nome troca a música que já existe
-export function mergeSongs(current: Song[], added: Song[]): Song[] {
-  const all = [...new Map([...current, ...added].map(s => [s.name, s])).values()]
-  if (all.length > MAX_SONGS)
-    throw new Error(`Cabem ${MAX_SONGS} músicas e ficariam ${all.length}. Apague alguma antes.`)
-  return all
 }
 
 // new limpa, cada + leva as notas que couberem, e tune N só toca se as N chegaram

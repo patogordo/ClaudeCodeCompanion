@@ -8,3 +8,7 @@ plugin/bin
 
 # Configuração do fatiador, como ele grava
 3d/bambu-projeto.json
+
+# Protótipos e rascunhos, como foram escritos
+poc-audio
+docs/storyboard

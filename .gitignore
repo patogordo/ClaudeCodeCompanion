@@ -9,3 +9,9 @@ dist
 .DS_Store
 firmware/build
 __pycache__
+.env
+.env.*
+!.env.example
+.vercel
+.taste-skill
+shots

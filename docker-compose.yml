@@ -1,0 +1,55 @@
+# Infraestrutura local para o `pnpm dev`: MongoDB (replica set de um nó, que as contas do Better Auth usam para
+# transações) e smtp4dev (caixa de entrada dos e-mails de confirmação e de senha nova).
+#
+#   docker compose up -d        # sobe os dois; o .env.example já aponta para eles
+#
+# Portas só em 127.0.0.1 e próprias, para não brigar com outros projetos: Mongo 27031, smtp4dev 7851 (web) e 7826
+# (SMTP). Cada uma muda por variável (MONGO_PORT, SMTP4DEV_WEB_PORT, SMTP4DEV_SMTP_PORT).
+
+name: companion
+
+services:
+  # Versão fixa: a tag `mongo:8` passou a apontar para a 8.3, que não inicia em kernel Linux 6.19 ou mais novo
+  # (SERVER-121912), o caso da VM do Docker Desktop
+  mongo:
+    image: mongo:8.2.12
+    command: ['mongod', '--replSet', 'rs', '--bind_ip_all']
+    ports:
+      - '127.0.0.1:${MONGO_PORT:-27031}:27017'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Inicia o replica set e espera ele virar primário. Idempotente: na segunda vez só confere.
+  mongo-setup:
+    image: mongo:8.2.12
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: 'no'
+    entrypoint:
+      - mongosh
+      - --host
+      - mongo:27017
+      - --quiet
+      - --eval
+      - >-
+        try { rs.status() } catch (e) { rs.initiate({ _id: 'rs', members: [{ _id: 0, host: 'localhost:27017' }] }) }
+        while (!db.hello().isWritablePrimary) sleep(500);
+        print('replica set rs pronto')
+
+  smtp4dev:
+    image: rnwood/smtp4dev:v3
+    ports:
+      - '127.0.0.1:${SMTP4DEV_WEB_PORT:-7851}:80'
+      - '127.0.0.1:${SMTP4DEV_SMTP_PORT:-7826}:25'
+    volumes:
+      - smtp4dev_data:/smtp4dev
+
+volumes:
+  mongo_data:
+  smtp4dev_data:

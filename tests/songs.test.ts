@@ -1,16 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import {
-  MAX_NOTES,
-  MAX_SONGS,
-  SONG_PROMPT,
-  mergeSongs,
-  parseSongs,
-  songNotes,
-  uploadCommands,
-  type Song,
-} from '../shared/songs.ts'
+import { MAX_NOTES, SONG_PROMPT, parseSongs, songNotes, uploadCommands, type Song } from '../shared/songs.ts'
 
 const song = (over: Partial<Song> = {}): Song => ({
   name: 'Teste',
@@ -61,12 +52,6 @@ test('parseSongs recusa o que não dá para tocar', () => {
   ]) {
     assert.throws(() => parseSongs(bad), Error, bad)
   }
-})
-
-test('mergeSongs troca a de mesmo nome e respeita o limite', () => {
-  const many = Array.from({ length: MAX_SONGS }, (_, i) => song({ name: `${i}` }))
-  assert.equal(mergeSongs(many, [song({ name: '3', bpm: 90 })])[3]!.bpm, 90)
-  assert.throws(() => mergeSongs(many, [song()]))
 })
 
 test('os comandos cabem em 31 bytes e levam todas as notas, na ordem', () => {

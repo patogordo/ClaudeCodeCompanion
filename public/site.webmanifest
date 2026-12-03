@@ -1,0 +1,32 @@
+{
+  "id": "/",
+  "name": "Claude Code Companion",
+  "short_name": "Companion",
+  "description": "O painel do Claude Code Companion: olhos, volume, brilho, músicas e presets, pelo Bluetooth ou pela ponte local.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/painel",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#181715",
+  "theme_color": "#181715",
+  "categories": ["utilities", "developer"],
+  "icons": [
+    { "src": "/logo.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Painel",
+      "url": "/painel",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Sua conta",
+      "url": "/conta",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

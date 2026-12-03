@@ -12,8 +12,10 @@
   "scripts": {
     "dev": "nuxt dev --port 3500",
     "build": "nuxt build",
-    "generate": "nuxt generate",
     "preview": "nuxt preview",
+    "db:push": "node --env-file=.env scripts/db-push.ts",
+    "db:push:prod": "node --env-file=.env.production scripts/db-push.ts",
+    "icons": "node scripts/icons.mjs",
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "test": "node --test tests/*.test.ts",
@@ -24,13 +26,25 @@
     "sim:test": "wokwi-cli firmware --scenario test.scenario.yaml --timeout 60000"
   },
   "dependencies": {
+    "@better-auth/passkey": "1.7.29",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "better-auth": "1.7.29",
+    "maska": "^3.2.2",
+    "mongodb": "^7.9.1",
+    "nodemailer": "^10.6.2",
     "nuxt": "4.6.3",
     "vue": "^3.5.44",
-    "vue-router": "^5.4.0"
+    "vue-router": "^5.4.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/web-bluetooth": "^0.0.22",
     "prettier": "^3.9.10",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vue-tsc": "^3.3.14"
   }
