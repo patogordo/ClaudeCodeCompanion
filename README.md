@@ -77,7 +77,7 @@ NeoPixel, e do [wokwi-cli](https://docs.wokwi.com/wokwi-ci/cli-installation) com
 ```bash
 arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli core install esp32:esp32
-arduino-cli lib install "Adafruit NeoPixel"
+arduino-cli lib install "Adafruit NeoPixel" PubSubClient
 
 pnpm firmware   # compila para firmware/build
 pnpm sim        # roda no terminal: digite thinking, done, question, error, vol 30, status...
@@ -114,7 +114,7 @@ pare antes (`pkill -f "companion bridge"`).
 
 ```bash
 pnpm firmware
-arduino-cli upload -p /dev/cu.usbmodem* --fqbn esp32:esp32:XIAO_ESP32C3 firmware
+arduino-cli upload -p /dev/cu.usbmodem* --fqbn esp32:esp32:XIAO_ESP32C3:PartitionScheme=min_spiffs firmware
 ```
 
 A ponte pode continuar conectada pelo cabo: o XIAO reinicia ao gravar e ela reconecta sozinha.
@@ -133,6 +133,22 @@ estiver ligado ao computador, ou pelo Bluetooth, ligado perto dele. Ligar o cabo
 
 Se algo não acender: `~/.cache/claude-companion/bridge.log` diz o que a ponte está vendo, e `companion status` (pelo
 Claude, com a skill) mostra se o Companion está conectado.
+
+## Pela internet e pelo app do Claude
+
+No painel, com o Companion conectado pelo cabo ou pelo Bluetooth e a conta aberta, o cartão **Wi-Fi e acesso remoto**
+manda a rede Wi-Fi (2,4 GHz) e liga o Companion à sua conta. Daí em diante, o painel conecta nele pela internet, de
+qualquer lugar.
+
+Para mandar nele pelo Claude (app do celular ou claude.ai): **Configurações → Conectores → Adicionar conector
+personalizado** e cole
+
+```
+https://companion.imrocha.dev/api/mcp
+```
+
+O Claude pede para entrar na sua conta do site e para permitir o acesso. Depois, é só pedir: "deixa os olhos do
+Companion verdes", "toca Zelda's Lullaby no Companion", "como está a bateria do Companion?".
 
 ## Site
 

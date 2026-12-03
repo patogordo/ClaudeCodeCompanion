@@ -2,6 +2,8 @@ import type { H3Event } from 'h3'
 import { betterAuth } from 'better-auth'
 import { mongodbAdapter } from 'better-auth/adapters/mongodb'
 import { passkey } from '@better-auth/passkey'
+import { jwt } from 'better-auth/plugins'
+import { mcp } from '@better-auth/mcp'
 
 // Contas (Better Auth), opcionais: e-mail e senha (com confirmação do e-mail e senha nova por SMTP), Google, GitHub e
 // passkeys. Rotas em /api/auth/* (server/api/auth/[...all].ts); o retorno do OAuth em /api/auth/callback/<provedor>.
@@ -71,7 +73,11 @@ function createAuth() {
         // A biblioteca vai junto com a conta
         afterDelete: async user => {
           const c = cols()
-          await Promise.all([c.songs.deleteMany({ userId: user.id }), c.presets.deleteMany({ userId: user.id })])
+          await Promise.all([
+            c.songs.deleteMany({ userId: user.id }),
+            c.presets.deleteMany({ userId: user.id }),
+            c.devices.deleteMany({ userId: user.id }),
+          ])
         },
       },
     },
@@ -82,9 +88,23 @@ function createAuth() {
     },
     // Os limites contam pelo IP em que o app confia (server/api/auth/[...all].ts), nunca por um cabeçalho do cliente
     advanced: { cookiePrefix: 'companion', ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
-    plugins: [passkey({ rpName: 'Claude Code Companion' })],
+    plugins: [
+      passkey({ rpName: 'Claude Code Companion' }),
+      // OAuth 2.1 para o conector do Claude (server/api/mcp.ts): registro dinâmico do cliente, login no /entrar e a
+      // permissão no /autorizar. Os tokens são JWT presos ao recurso /api/mcp.
+      jwt(),
+      mcp({
+        resource: mcpResource(),
+        loginPage: '/entrar',
+        consentPage: '/autorizar',
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+      }),
+    ],
   })
 }
+
+export const mcpResource = () => `${process.env.BETTER_AUTH_URL}/api/mcp`
 
 type Auth = ReturnType<typeof createAuth>
 let instance: Auth | null = null

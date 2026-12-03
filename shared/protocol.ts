@@ -37,7 +37,19 @@ export interface Status {
   bat: number | null // null: sem bateria (só USB)
   mv: number
   i2c: number[]
+  net: Net | null // Wi-Fi e internet (firmware 1.5.0 ou mais novo); null: firmware anterior
+  rssi: number | null // sinal do Wi-Fi em dBm; null: sem Wi-Fi
+  id: string | null // identidade do Companion na internet (hexadecimal, 32 dígitos)
 }
+export const NETS = ['off', 'wifi', 'mqtt'] as const
+export type Net = (typeof NETS)[number]
+export const NET_TEXT: Record<Net, string> = {
+  off: 'Sem Wi-Fi',
+  wifi: 'No Wi-Fi, sem acesso remoto',
+  mqtt: 'Na internet: acesso remoto ligado',
+}
+const DEVICE_ID = /^[0-9a-f]{32}$/
+const DEVICE_KEY = /^[0-9a-f]{64}$/
 
 const isInt = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max
@@ -51,11 +63,14 @@ export function parseStatus(text: string): Status | null {
     return null
   }
   if (!raw || typeof raw !== 'object') return null
-  const { fw, state, vol, bri, flip, bat, mv, i2c } = raw as Record<string, unknown>
+  const { fw, state, vol, bri, flip, bat, mv, i2c, net, rssi, id } = raw as Record<string, unknown>
   if (typeof fw !== 'string' || !STATES.includes(state as State)) return null
   if (!isInt(vol, 0, 100) || !isInt(bri, 0, 100) || !isInt(bat, -1, 100) || !isInt(mv, 0, 10_000)) return null
   if (flip !== undefined && !isInt(flip, 0, 3)) return null
   if (!Array.isArray(i2c) || !i2c.every(a => isInt(a, 0, 127))) return null
+  if (net !== undefined && !NETS.includes(net as Net)) return null
+  if (rssi !== undefined && !isInt(rssi, -127, 0)) return null
+  if (id !== undefined && !(typeof id === 'string' && DEVICE_ID.test(id))) return null
   return {
     fw,
     state: state as State,
@@ -65,8 +80,57 @@ export function parseStatus(text: string): Status | null {
     bat: bat < 0 ? null : bat,
     mv,
     i2c,
+    net: net === undefined ? null : (net as Net),
+    rssi: net === undefined || net === 'off' ? null : (rssi as number),
+    id: id === undefined ? null : (id as string),
   }
 }
+
+// Depois do pair, o status local (USB ou BLE) traz a chave por 10 s: é com ela que o servidor assina os comandos
+export function parsePair(text: string): { id: string; key: string } | null {
+  try {
+    const { id, key } = JSON.parse(text) as Record<string, unknown>
+    return typeof id === 'string' && DEVICE_ID.test(id) && typeof key === 'string' && DEVICE_KEY.test(key)
+      ? { id, key }
+      : null
+  } catch {
+    return null
+  }
+}
+
+// Wi-Fi e broker pela USB ou pelo BLE, um comando de até 31 bytes por vez: cada valor vai no "wifi ssid ..." (ou
+// pass, mqtt host/user/pass) e o resto em "wifi + ...", cortado sem partir um caractere; o "wifi on" guarda e conecta
+export interface NetSettings {
+  ssid: string
+  pass: string
+  host: string
+  user: string
+  mpass: string
+}
+export function netCommands(s: NetSettings): string[] {
+  const bytes = (t: string) => new TextEncoder().encode(t).length
+  const commands: string[] = []
+  const fields: [string, string][] = [
+    ['wifi ssid ', s.ssid],
+    ['wifi pass ', s.pass],
+    ['mqtt host ', s.host],
+    ['mqtt user ', s.user],
+    ['mqtt pass ', s.mpass],
+  ]
+  for (const [prefix, value] of fields) {
+    let line = prefix
+    for (const ch of value) {
+      if (bytes(line + ch) > MAX_COMMAND) {
+        commands.push(line)
+        line = 'wifi + '
+      }
+      line += ch
+    }
+    commands.push(line)
+  }
+  return [...commands, 'wifi on']
+}
+export const MAX_COMMAND = 31 // bytes por comando
 
 const clamp = (v: number, min: number, max: number) => Math.round(Math.min(max, Math.max(min, v)))
 export const volumeCommand = (v: number) => `vol ${clamp(v, 0, 100)}`

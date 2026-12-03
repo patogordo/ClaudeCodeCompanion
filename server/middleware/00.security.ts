@@ -3,6 +3,9 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const MAX_BODY = 8 * 1024
 // A biblioteca recebe até 50 músicas de uma vez (300 notas cada)
 const MAX_LIBRARY_BODY = 512 * 1024
+// O conector do Claude chama de servidor para servidor, sem cookie nem Origin: o MCP com o token no Authorization e o
+// OAuth com o PKCE ou a credencial do cliente. Sem cookie, não há CSRF a temer.
+const MACHINE = /^\/api\/(mcp|auth\/oauth2\/(token|register|revoke|introspect))$/
 
 const CSP = [
   `default-src 'self'`,
@@ -36,6 +39,9 @@ export default defineEventHandler(event => {
   if (!path.startsWith('/api/')) return
   setResponseHeader(event, 'Cache-Control', 'no-store')
   if (SAFE_METHODS.has(event.method.toUpperCase())) return
+  const length = Number(getRequestHeader(event, 'content-length') ?? 0)
+  if (length > (path.startsWith('/api/library') ? MAX_LIBRARY_BODY : MAX_BODY)) fail(413, 'Dados grandes demais.')
+  if (MACHINE.test(path.split('?')[0]!)) return
 
   // CSRF: escrita só do próprio site
   const site = getRequestHeader(event, 'sec-fetch-site')
@@ -48,8 +54,6 @@ export default defineEventHandler(event => {
   } catch {}
   if (!originHost || originHost !== host) fail(403, 'Origem não permitida.')
 
-  const length = Number(getRequestHeader(event, 'content-length') ?? 0)
-  if (length > (path.startsWith('/api/library') ? MAX_LIBRARY_BODY : MAX_BODY)) fail(413, 'Dados grandes demais.')
   if (length > 0 && !(getRequestHeader(event, 'content-type') ?? '').toLowerCase().startsWith('application/json'))
     fail(415, 'Mande os dados em JSON.')
   if (getRequestHeader(event, 'transfer-encoding')) fail(411, 'Falta o tamanho do corpo.')

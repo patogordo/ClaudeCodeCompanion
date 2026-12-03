@@ -3,13 +3,18 @@
 // Os olhos e o buzzer mostram o que o Claude Code está fazendo. Os comandos chegam por BLE, do plugin ou do portal, e
 // pela serial (Wokwi e testes): um comando de texto por escrita ou por linha. O protocolo está em docs/protocolo.md;
 // shared/protocol.ts e plugin/bin/companion usam os mesmos UUIDs e estados (há teste).
+// Com o Wi-Fi configurado (comandos wifi e mqtt), também recebe comandos assinados pela internet, por MQTT com TLS.
 #include <Adafruit_NeoPixel.h>
 #include <BLE2902.h>
 #include <BLEDevice.h>
 #include <Preferences.h>
+#include <PubSubClient.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <esp_sleep.h>
+#include <mbedtls/md.h>
 
-#define FW_VERSION "1.4.0"
+#define FW_VERSION "1.5.0"
 #define BLE_NAME "Claude Companion"
 #define SERVICE_UUID "5d1e0000-23fd-4dbe-89ca-ba268b36c947"
 #define COMMAND_UUID "5d1e0001-23fd-4dbe-89ca-ba268b36c947"
@@ -92,7 +97,60 @@ BLECharacteristic *statusChar = nullptr;
 struct Line {
   char text[32];
 };
-QueueHandle_t inbox;  // comandos do BLE; o callback roda na task do Bluetooth e o loop é quem mexe nos LEDs
+QueueHandle_t inbox;  // comandos do BLE e do MQTT; os callbacks rodam em outras tasks e o loop é quem mexe nos LEDs
+
+// ---------------- Rede (Wi-Fi e MQTT) ----------------
+// Tudo da rede roda na task netTask, porque conectar o TLS leva segundos e o loop nunca bloqueia. A configuração chega
+// pelos comandos wifi e mqtt (USB ou BLE) e vai para a task pela fila netQ; os comandos da internet voltam pelo inbox.
+struct NetConfig {
+  bool on;
+  char ssid[33], pass[65], host[65], user[65], mpass[65];
+};
+NetConfig staged;            // o que os comandos wifi e mqtt montam; o "wifi on" guarda e manda para a task
+char *editing = nullptr;     // o campo que o "wifi +" continua
+size_t editingCap = 0;
+QueueHandle_t netQ;          // uma NetConfig por vez (xQueueOverwrite)
+enum Net { NET_OFF, NET_WIFI, NET_MQTT };
+const char *NET_NAMES[] = {"off", "wifi", "mqtt"};
+volatile uint8_t netState = NET_OFF;
+volatile int8_t rssi = 0;
+volatile bool netShutdown = false;  // desligando: a task avisa "offline" antes de o C3 dormir
+char deviceId[33];                  // 16 bytes aleatórios em hexadecimal, gerados no primeiro boot
+uint8_t deviceKey[32];              // chave do HMAC dos comandos da internet; só sai pelo pair (USB ou BLE)
+uint32_t pairUntil = 0;             // depois do pair, o status local leva a chave por 10 s
+// shortcut: só a raiz ISRG Root X1 (Let's Encrypt, vale até 2035), em que o broker termina hoje pela assinatura
+// cruzada da Root YR; se o broker trocar de CA ou a Let's Encrypt largar a assinatura cruzada, acrescente a nova raiz
+const char *ROOT_CA = R"(-----BEGIN CERTIFICATE-----
+MIIFazCCA1OgAwIBAgIRAIIQz7DSQONZRGPgu2OCiwAwDQYJKoZIhvcNAQELBQAw
+TzELMAkGA1UEBhMCVVMxKTAnBgNVBAoTIEludGVybmV0IFNlY3VyaXR5IFJlc2Vh
+cmNoIEdyb3VwMRUwEwYDVQQDEwxJU1JHIFJvb3QgWDEwHhcNMTUwNjA0MTEwNDM4
+WhcNMzUwNjA0MTEwNDM4WjBPMQswCQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJu
+ZXQgU2VjdXJpdHkgUmVzZWFyY2ggR3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBY
+MTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAK3oJHP0FDfzm54rVygc
+h77ct984kIxuPOZXoHj3dcKi/vVqbvYATyjb3miGbESTtrFj/RQSa78f0uoxmyF+
+0TM8ukj13Xnfs7j/EvEhmkvBioZxaUpmZmyPfjxwv60pIgbz5MDmgK7iS4+3mX6U
+A5/TR5d8mUgjU+g4rk8Kb4Mu0UlXjIB0ttov0DiNewNwIRt18jA8+o+u3dpjq+sW
+T8KOEUt+zwvo/7V3LvSye0rgTBIlDHCNAymg4VMk7BPZ7hm/ELNKjD+Jo2FR3qyH
+B5T0Y3HsLuJvW5iB4YlcNHlsdu87kGJ55tukmi8mxdAQ4Q7e2RCOFvu396j3x+UC
+B5iPNgiV5+I3lg02dZ77DnKxHZu8A/lJBdiB3QW0KtZB6awBdpUKD9jf1b0SHzUv
+KBds0pjBqAlkd25HN7rOrFleaJ1/ctaJxQZBKT5ZPt0m9STJEadao0xAH0ahmbWn
+OlFuhjuefXKnEgV4We0+UXgVCwOPjdAvBbI+e0ocS3MFEvzG6uBQE3xDk3SzynTn
+jh8BCNAw1FtxNrQHusEwMFxIt4I7mKZ9YIqioymCzLq9gwQbooMDQaHWBfEbwrbw
+qHyGO0aoSCqI3Haadr8faqU9GY/rOPNk3sgrDQoo//fb4hVC1CLQJ13hef4Y53CI
+rU7m2Ys6xt0nUW7/vGT1M0NPAgMBAAGjQjBAMA4GA1UdDwEB/wQEAwIBBjAPBgNV
+HRMBAf8EBTADAQH/MB0GA1UdDgQWBBR5tFnme7bl5AFzgAiIyBpY9umbbjANBgkq
+hkiG9w0BAQsFAAOCAgEAVR9YqbyyqFDQDLHYGmkgJykIrGF1XIpu+ILlaS/V9lZL
+ubhzEFnTIZd+50xx+7LSYK05qAvqFyFWhfFQDlnrzuBZ6brJFe+GnY+EgPbk6ZGQ
+3BebYhtF8GaV0nxvwuo77x/Py9auJ/GpsMiu/X1+mvoiBOv/2X/qkSsisRcOj/KK
+NFtY2PwByVS5uCbMiogziUwthDyC3+6WVwW6LLv3xLfHTjuCvjHIInNzktHCgKQ5
+ORAzI4JMPJ+GslWYHb4phowim57iaztXOoJwTdwJx4nLCgdNbOhdjsnvzqvHu7Ur
+TkXWStAmzOVyyghqpZXjFaH3pO3JLF+l+/+sKAIuvtd7u+Nxe5AW0wdeRlN8NwdC
+jNPElpzVmbUq4JUagEiuTDkHzsxHpFKVK7q4+63SM1N95R1NbdWhscdCb+ZAJzVc
+oyi3B43njTOQ5yOf+1CceWxG1bQVs5ZufpsMljq4Ui0/1lvh+wjChP4kqKOJ2qxq
+4RgqsahDYVvTH9w7jXbyLeiNdd8XM2w9U/t7y0Ff/9yi0GE44Za4rF2LN9d11TPA
+mRGunUHBcnWEvgJBQl9nJEiU0Zsnvgc/ubhPgXRR4Xq37Z0j4r7g1SgEEzwxA57d
+emyPxgcYxn/eR44/KJ4EBs+lVDR3veyJm+kXQ99b21/+jh5Xos1AnX5iItreGCc=
+-----END CERTIFICATE-----)";
 
 // ---------------- Som ----------------
 const Note *song = nullptr;
@@ -254,10 +312,21 @@ void bootAnimation() {
 
 // ---------------- Estado e status ----------------
 void handle(String cmd);
-String statusJson() {
-  char buf[200];
-  snprintf(buf, sizeof buf, "{\"fw\":\"%s\",\"state\":\"%s\",\"vol\":%d,\"bri\":%d,\"flip\":%d,\"bat\":%d,\"mv\":%d,\"i2c\":[]}",
-           FW_VERSION, STATE_NAMES[state], volume, brightness, flip, batteryPct, batteryMv);
+void hexOf(const uint8_t *bytes, size_t n, char *out) {
+  for (size_t i = 0; i < n; i++) sprintf(out + 2 * i, "%02x", bytes[i]);
+}
+
+// A chave só entra no status local (serial e BLE) nos 10 s depois do pair, nunca no que vai para o MQTT
+String statusJson(bool local = true) {
+  char key[65] = "";
+  if (local && pairUntil) hexOf(deviceKey, 32, key);
+  char buf[320];
+  int n = snprintf(buf, sizeof buf,
+                   "{\"fw\":\"%s\",\"state\":\"%s\",\"vol\":%d,\"bri\":%d,\"flip\":%d,\"bat\":%d,\"mv\":%d,\"i2c\":[],"
+                   "\"net\":\"%s\",\"rssi\":%d,\"id\":\"%s\"",
+                   FW_VERSION, STATE_NAMES[state], volume, brightness, flip, batteryPct, batteryMv, NET_NAMES[netState],
+                   netState == NET_OFF ? 0 : rssi, deviceId);
+  snprintf(buf + n, sizeof buf - n, key[0] ? ",\"key\":\"%s\"}" : "}", key);
   return buf;
 }
 
@@ -307,6 +376,7 @@ void sleepNow() {
 // Ao desligar: os olhos acendem em branco, a pálpebra fecha (apaga de cima para baixo) e o C3 dorme até o botão
 void powerOff() {
   Serial.println("desligando");
+  netShutdown = true;  // a task da rede avisa "offline" no MQTT durante a animação
   play(SND_OFF);
   fillAll(rgb(WHITE, 1));
   wait(120);
@@ -368,7 +438,47 @@ void addNotes(const char *p) {
   }
 }
 
+// wifi ssid|pass V, mqtt host|user|pass V e wifi + V (continua o último campo: um comando tem até 31 bytes)
+const char *const NET_FIELDS[] = {"wifi ssid ", "wifi pass ", "mqtt host ", "mqtt user ", "mqtt pass "};
+
+void netCommand(const String &cmd) {
+  String rest = cmd.substring(5);
+  if (cmd.startsWith("wifi ") && (rest == "on" || rest == "off" || rest == "forget")) {
+    if (rest == "forget") staged = {};
+    staged.on = rest == "on";
+    editing = nullptr;
+    prefs.putBytes("net", &staged, sizeof staged);
+    xQueueOverwrite(netQ, &staged);
+    Serial.printf("wifi: %s\n", rest.c_str());  // nunca as senhas
+    return publishStatus();
+  }
+  char *fields[] = {staged.ssid, staged.pass, staged.host, staged.user, staged.mpass};
+  size_t caps[] = {sizeof staged.ssid, sizeof staged.pass, sizeof staged.host, sizeof staged.user, sizeof staged.mpass};
+  const char *value = nullptr;
+  for (int i = 0; i < 5; i++) {
+    if (cmd.startsWith(NET_FIELDS[i])) {
+      editing = fields[i];
+      editingCap = caps[i];
+      editing[0] = 0;
+      value = cmd.c_str() + strlen(NET_FIELDS[i]);
+    }
+  }
+  if (!value && rest.startsWith("+ ") && editing) value = cmd.c_str() + 7;
+  if (!value) {
+    Serial.println("wifi inválido");
+    return;
+  }
+  if (strlen(editing) + strlen(value) >= editingCap) {
+    editing[0] = 0;
+    editing = nullptr;
+    Serial.println("wifi: valor longo demais");
+    return;
+  }
+  strcat(editing, value);
+}
+
 void handle(String cmd) {
+  if (cmd.startsWith("wifi ") || cmd.startsWith("mqtt ")) return netCommand(cmd);  // sem trim: SSID e senhas
   cmd.trim();
   cmd.toLowerCase();
   if (!cmd.length()) return;
@@ -465,11 +575,134 @@ void handle(String cmd) {
   } else if (name == "status") {
     Serial.println(statusJson());
     return;
+  } else if (name == "pair") {  // id e chave no status local por 10 s, para o portal ligar o Companion à conta
+    pairUntil = millis() | 1;
+  } else if (name == "unpair") {
+    pairUntil = 0;
   } else {
     Serial.printf("comando desconhecido: %s\n", cmd.c_str());
     return;
   }
   publishStatus();
+}
+
+// ---------------- Internet (task da rede) ----------------
+// Cada mensagem em companion/<id>/cmd é "<contador> <HMAC> <comando>": o HMAC-SHA256 com a chave do aparelho de
+// "<contador> <comando>", os 16 primeiros bytes em hexadecimal (signCommand em shared/protocol.ts). Só vale com o
+// contador maior que o último aceito, guardado na flash: todos os Companions usam o mesmo usuário do broker, então quem
+// ouvir uma mensagem não consegue repeti-la nem forjar outra.
+Preferences netPrefs;  // outra instância: a task da rede não divide a do loop
+uint64_t lastCounter = 0;
+
+void onMqtt(char *, byte *payload, unsigned len) {
+  char msg[96];
+  if (len >= sizeof msg) return;
+  memcpy(msg, payload, len);
+  msg[len] = 0;
+  char *sp1 = strchr(msg, ' ');
+  char *sp2 = sp1 ? strchr(sp1 + 1, ' ') : nullptr;
+  if (!sp2 || sp2 - sp1 != 33 || strlen(sp2 + 1) > 31) return;
+  uint64_t counter = strtoull(msg, nullptr, 10);
+  // o que foi assinado: "<contador> <comando>"
+  char signedText[64];
+  snprintf(signedText, sizeof signedText, "%.*s %s", int(sp1 - msg), msg, sp2 + 1);
+  uint8_t mac[32];
+  mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), deviceKey, 32, (const uint8_t *)signedText,
+                  strlen(signedText), mac);
+  char expected[33];
+  hexOf(mac, 16, expected);
+  uint8_t diff = 0;
+  for (int i = 0; i < 32; i++) diff |= expected[i] ^ sp1[1 + i];  // tempo constante
+  if (diff || counter <= lastCounter) {
+    Serial.println("mqtt: comando recusado");
+    return;
+  }
+  lastCounter = counter;
+  netPrefs.putULong64("ctr", counter);
+  Line line = {};
+  strncpy(line.text, sp2 + 1, sizeof line.text - 1);
+  // a configuração da rede e o pair só pela USB ou pelo BLE, perto do Companion
+  if (!strncmp(line.text, "wifi", 4) || !strncmp(line.text, "mqtt", 4) || !strncmp(line.text, "pair", 4)) return;
+  xQueueSend(inbox, &line, pdMS_TO_TICKS(200));  // uma música chega em rajada: espera o loop esvaziar a fila
+}
+
+void netTask(void *) {
+  NetConfig cfg = {};
+  WiFiClientSecure tls;
+  tls.setCACert(ROOT_CA);
+  tls.setHandshakeTimeout(15);
+  PubSubClient mqtt(tls);
+  mqtt.setBufferSize(512);
+  mqtt.setKeepAlive(60);
+  mqtt.setSocketTimeout(10);
+  mqtt.setCallback(onMqtt);
+  netPrefs.begin("companion");
+  lastCounter = netPrefs.getULong64("ctr", 0);
+  String cmdTopic = String("companion/") + deviceId + "/cmd", statusTopic = String("companion/") + deviceId + "/status";
+  uint32_t retryAt = 0, backoff = 2000, wifiSince = 0;
+  char published[48] = "";
+  for (;;) {
+    uint32_t now = millis();
+    if (xQueueReceive(netQ, &cfg, 0)) {  // configuração nova: começa do zero
+      if (mqtt.connected()) mqtt.publish(statusTopic.c_str(), "offline", true);
+      mqtt.disconnect();
+      WiFi.disconnect(true);
+      netState = NET_OFF;
+      if (cfg.on && cfg.ssid[0]) {
+        WiFi.mode(WIFI_STA);
+        WiFi.begin(cfg.ssid, cfg.pass);
+        wifiSince = now;
+      }
+      retryAt = 0;
+      backoff = 2000;
+    }
+    if (netShutdown) {
+      if (mqtt.connected()) mqtt.publish(statusTopic.c_str(), "offline", true);
+      mqtt.disconnect();
+      vTaskDelete(nullptr);
+    }
+    if (!cfg.on || !cfg.ssid[0]) {
+      vTaskDelay(pdMS_TO_TICKS(200));
+      continue;
+    }
+    if (WiFi.status() != WL_CONNECTED) {
+      netState = NET_OFF;
+      if (now - wifiSince > 30000) {  // senha errada ou roteador fora: tenta de novo a cada 30 s
+        WiFi.disconnect();
+        WiFi.begin(cfg.ssid, cfg.pass);
+        wifiSince = now;
+      }
+      vTaskDelay(pdMS_TO_TICKS(200));
+      continue;
+    }
+    wifiSince = now;
+    rssi = WiFi.RSSI();
+    if (!mqtt.connected()) {
+      netState = NET_WIFI;
+      if (cfg.host[0] && (int32_t)(now - retryAt) >= 0) {
+        mqtt.setServer(cfg.host, 8883);
+        if (mqtt.connect(deviceId, cfg.user, cfg.mpass, statusTopic.c_str(), 1, true, "offline")) {
+          mqtt.subscribe(cmdTopic.c_str(), 1);
+          published[0] = 0;
+          backoff = 2000;
+          Serial.printf("mqtt: conectado, memória livre %u\n", ESP.getFreeHeap());
+        } else {
+          Serial.printf("mqtt: falhou (%d), de novo em %u s\n", mqtt.state(), backoff / 1000);
+          retryAt = millis() + backoff;
+          backoff = min<uint32_t>(backoff * 2, 60000);
+        }
+      }
+      vTaskDelay(pdMS_TO_TICKS(100));
+      continue;
+    }
+    netState = NET_MQTT;
+    mqtt.loop();
+    // Publica o status (retido) quando muda o que importa: estado, volume, brilho, olhos, bateria de 10 em 10%
+    char now_[48];
+    snprintf(now_, sizeof now_, "%d %d %d %d %d", state, volume, brightness, flip, batteryPct < 0 ? -1 : batteryPct / 10);
+    if (strcmp(now_, published) && mqtt.publish(statusTopic.c_str(), statusJson(false).c_str(), true)) strcpy(published, now_);
+    vTaskDelay(pdMS_TO_TICKS(20));
+  }
 }
 
 // ---------------- BLE ----------------
@@ -548,12 +781,26 @@ void setup() {
   applyBrightness();
 
   inbox = xQueueCreate(8, sizeof(Line));
+  netQ = xQueueCreate(1, sizeof(NetConfig));
   readBattery();
   startBle();
+  // Identidade para a internet, criada no primeiro boot (depois do BLE: com o rádio ligado, o esp_fill_random é
+  // aleatório de verdade)
+  uint8_t id[16];
+  if (prefs.getBytes("id", id, 16) != 16 || prefs.getBytes("key", deviceKey, 32) != 32) {
+    esp_fill_random(id, 16);
+    esp_fill_random(deviceKey, 32);
+    prefs.putBytes("id", id, 16);
+    prefs.putBytes("key", deviceKey, 32);
+  }
+  hexOf(id, 16, deviceId);
+  if (prefs.getBytes("net", &staged, sizeof staged) != sizeof staged) staged = {};
+  if (staged.on) xQueueOverwrite(netQ, &staged);
+  xTaskCreate(netTask, "net", 8192, nullptr, 1, nullptr);
 
   bootAnimation();
   while (digitalRead(BUTTON_PIN) == LOW) delay(10);  // o mesmo aperto que ligou não desliga
-  Serial.println(statusJson());
+  publishStatus();
 }
 
 // Esperando por você (pronto, dúvida ou erro) há muito tempo: dá um sinal de vida
@@ -581,5 +828,14 @@ void loop() {
   if (now - lastBattery >= 10000) {
     lastBattery = now;
     checkBattery();
+  }
+  static uint8_t lastNet = NET_OFF;
+  if (netState != lastNet) {  // o painel mostra se o Wi-Fi e a internet estão de pé
+    lastNet = netState;
+    publishStatus();
+  }
+  if (pairUntil && millis() - pairUntil > 10000) {  // a chave sai do status
+    pairUntil = 0;
+    publishStatus();
   }
 }

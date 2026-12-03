@@ -1,9 +1,18 @@
-// A conexão com o Companion, pelo Web Bluetooth ou pela ponte local do plugin (que também alcança o simulador do
-// Wokwi). Um estado só para o app inteiro: o painel e o cabeçalho veem a mesma conexão. Os comandos são os mesmos do
+// A conexão com o Companion, pelo Web Bluetooth, pela ponte local do plugin (que também alcança o simulador do
+// Wokwi) ou pela internet (a API do site, que fala com ele por MQTT). Um estado só para o app inteiro: o painel e o cabeçalho veem a mesma conexão. Os comandos são os mesmos do
 // plugin (docs/protocolo.md), e o que vem do Companion passa pelo parseStatus antes de ir para a tela.
-import { COMMAND_UUID, SERVICE_UUID, STATUS_UUID, parseStatus, type State, type Status } from '#shared/protocol'
+import {
+  COMMAND_UUID,
+  SERVICE_UUID,
+  STATUS_UUID,
+  parsePair,
+  parseStatus,
+  type State,
+  type Status,
+} from '#shared/protocol'
 
-export type Conn = 'idle' | 'unsupported' | 'connecting' | 'ready' | 'lost' | 'failed' | 'noBridge' | 'bridgeEmpty'
+export type Conn =
+  'idle' | 'unsupported' | 'connecting' | 'ready' | 'lost' | 'failed' | 'noBridge' | 'bridgeEmpty' | 'remoteOff'
 export const CONN_TEXT: Record<Conn, string> = {
   idle: 'Desconectado',
   unsupported:
@@ -14,13 +23,20 @@ export const CONN_TEXT: Record<Conn, string> = {
   failed: 'Não deu para conectar. Ligue o Companion (segure o botão por 1 s) e tente de novo.',
   noBridge: 'Ponte não encontrada. Abra o Claude Code com o plugin, ou rode plugin/bin/companion bridge.',
   bridgeEmpty: 'A ponte está rodando, mas o Companion não respondeu. Ele está ligado?',
+  remoteOff: 'O Companion está fora da internet. Ele está ligado e no Wi-Fi?',
+}
+export interface Device {
+  id: string
+  name: string
 }
 const BRIDGE = 'http://localhost:47321' // a ponte do plugin (plugin/bin/companion bridge), em HTTP
 
 const conn = ref<Conn>('idle')
 const status = ref<Status | null>(null)
 const preview = ref<State>('thinking') // sem conexão, os botões mudam só os olhos da tela
-const via = ref<'ble' | 'bridge' | null>(null)
+const via = ref<'ble' | 'bridge' | 'internet' | null>(null)
+const devices = ref<Device[]>([]) // os Companions ligados à conta, para o acesso pela internet
+const remote = ref<Device | null>(null) // o que está conectado pela internet
 const volume = ref(60)
 const brightness = ref(40)
 const hasBluetooth = ref(true)
@@ -58,6 +74,7 @@ function missed() {
 
 // No BLE, a notificação só avisa que mudou; o JSON vem inteiro pela leitura, qualquer que seja o MTU
 async function refresh() {
+  if (via.value === 'internet') return refreshRemote()
   try {
     const text =
       via.value === 'bridge'
@@ -116,6 +133,56 @@ async function connectBridge() {
   }
 }
 
+// Pela internet: o status retido no broker, perguntado a cada 4 s
+async function refreshRemote() {
+  try {
+    const r = await $fetch<{ online: boolean; status?: Status }>(`/api/devices/${remote.value!.id}/status`)
+    if (r.online && r.status) {
+      misses = 0
+      show(r.status)
+    } else {
+      via.value = null
+      status.value = null
+      conn.value = 'remoteOff'
+    }
+  } catch {
+    missed()
+  }
+}
+
+async function connectRemote(d: Device) {
+  conn.value = 'connecting'
+  misses = 0
+  remote.value = d
+  via.value = 'internet'
+  await refreshRemote()
+  if (via.value !== 'internet') return
+  conn.value = 'ready'
+  while (via.value === 'internet') {
+    await new Promise(resolve => setTimeout(resolve, 4000))
+    if (via.value === 'internet') await refreshRemote()
+  }
+}
+
+async function loadDevices() {
+  try {
+    devices.value = await $fetch<Device[]>('/api/devices')
+  } catch {
+    devices.value = [] // sem conta
+  }
+}
+
+// Depois do pair, o status local traz o id e a chave por 10 s: lê uma vez e manda tirar
+async function pair(): Promise<{ id: string; key: string } | null> {
+  await send('pair')
+  const text =
+    via.value === 'bridge'
+      ? await (await fetch(`${BRIDGE}/status`)).text()
+      : new TextDecoder().decode(await gatt(() => statusChar!.readValue()))
+  await send('unpair')
+  return parsePair(text)
+}
+
 function disconnect() {
   if (via.value === 'ble') {
     device?.removeEventListener('gattserverdisconnected', onLost)
@@ -128,7 +195,10 @@ function disconnect() {
 
 async function send(...texts: string[]) {
   try {
-    if (via.value === 'bridge') {
+    if (via.value === 'internet') {
+      await $fetch(`/api/devices/${remote.value!.id}/command`, { method: 'POST', body: { commands: texts } })
+      setTimeout(refresh, 1500) // o Companion publica o status novo em seguida
+    } else if (via.value === 'bridge') {
       for (const text of texts) await fetch(`${BRIDGE}/send`, { method: 'POST', body: text })
       await refresh() // mostra na hora, sem esperar a próxima pergunta
     } else if (commandChar) {
@@ -154,7 +224,11 @@ export function useCompanion() {
     return `${s.bat}% · ${volts} V`
   })
   const connText = computed(() =>
-    ready.value && via.value === 'bridge' ? 'Conectado pela ponte' : CONN_TEXT[conn.value],
+    ready.value && via.value === 'bridge'
+      ? 'Conectado pela ponte'
+      : ready.value && via.value === 'internet'
+        ? `Conectado pela internet a ${remote.value?.name}`
+        : CONN_TEXT[conn.value],
   )
   return {
     conn,
@@ -170,6 +244,10 @@ export function useCompanion() {
     battery,
     connect,
     connectBridge,
+    connectRemote,
+    devices,
+    loadDevices,
+    pair,
     disconnect,
     send,
     setState(s: State) {

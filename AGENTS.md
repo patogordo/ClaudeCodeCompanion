@@ -65,6 +65,9 @@ Antes de entregar: `pnpm format`, `pnpm typecheck`, `pnpm test` e, se mexeu no s
   (`localhost:47321`); outro destino de rede precisa entrar lá.
 - **Cores e textos em português com acento**, tokens de cor em `app/assets/css/main.css` (claro e escuro); nada de
   logo ou nome da Anthropic como se fosse do projeto.
+- **Rede só pela USB ou pelo BLE:** `wifi`, `mqtt` e `pair` nunca entram pela internet (o firmware recusa e o
+  `remoteAllowed` de `shared/remote.ts` também). Comando pela internet só com o HMAC da chave do Companion e contador
+  crescente; o status do MQTT nunca leva a chave. Credenciais do broker só no ambiente, nunca no código.
 - **Bateria:** desliga sozinho abaixo de `LOW_BATTERY_MV` por três leituras seguidas. Não tire essa proteção.
 - **O 3D sai do `3d/gerar.py`**: mude as medidas lá e gere de novo, nunca edite um STL na mão. As peças saem na
   posição de imprimir sem suporte; o script confere o tamanho de cada uma. O furo do USB-C da tampa depende da altura

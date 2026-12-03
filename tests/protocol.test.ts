@@ -25,6 +25,8 @@ import {
   SOUND_SLOTS,
   DEFAULT_SOUNDS,
   soundResetCommand,
+  netCommands,
+  parsePair,
 } from '../shared/protocol.ts'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -69,8 +71,15 @@ test('parseStatus aceita o JSON do firmware', () => {
       bat: 87,
       mv: 4012,
       i2c: [60],
+      net: null,
+      rssi: null,
+      id: null,
     },
   )
+  const net = parseStatus(
+    '{"fw":"1.5.0","state":"idle","vol":60,"bri":40,"flip":0,"bat":-1,"mv":0,"i2c":[],"net":"mqtt","rssi":-61,"id":"b58faa4f4c41d1d8767ad1cf86d7c19a"}',
+  )
+  assert.deepEqual([net?.net, net?.rssi, net?.id], ['mqtt', -61, 'b58faa4f4c41d1d8767ad1cf86d7c19a'])
   assert.equal(parseStatus('{"fw":"1.0.0","state":"idle","vol":0,"bri":5,"bat":-1,"mv":0,"i2c":[]}')?.bat, null)
   // firmware 1.0.0 não manda o flip
   assert.equal(parseStatus('{"fw":"1.0.0","state":"idle","vol":0,"bri":5,"bat":-1,"mv":0,"i2c":[]}')?.flip, null)
@@ -89,6 +98,9 @@ test('parseStatus recusa o que não veio do firmware', () => {
     JSON.stringify({ ...ok, i2c: [200] }),
     JSON.stringify({ ...ok, flip: 4 }),
     JSON.stringify({ ...ok, fw: 1 }),
+    JSON.stringify({ ...ok, net: 'lte' }),
+    JSON.stringify({ ...ok, rssi: 5 }),
+    JSON.stringify({ ...ok, id: 'xyz' }),
   ]) {
     assert.equal(parseStatus(bad), null, bad)
   }
@@ -149,4 +161,48 @@ test('os sons dos estados batem com o firmware: lugares, sons de fábrica e limi
   assert.ok(firmware.includes(`DEFAULT_SOUNDS[SLOT_COUNT] = {${SOUND_SLOTS.map(s => DEFAULT_SOUNDS[s]).join(', ')}}`))
   assert.ok(firmware.includes(`const int SOUND_MAX = ${SOUND_MAX};`))
   assert.equal(soundResetCommand('here'), 'sound here reset')
+})
+
+test('o pair só vale com id e chave em hexadecimal', () => {
+  const id = 'b58faa4f4c41d1d8767ad1cf86d7c19a'
+  const key = 'ab'.repeat(32)
+  assert.deepEqual(parsePair(JSON.stringify({ fw: '1.5.0', id, key })), { id, key })
+  assert.equal(parsePair(JSON.stringify({ id })), null)
+  assert.equal(parsePair(JSON.stringify({ id, key: key.slice(2) })), null)
+  assert.equal(parsePair('não é json'), null)
+})
+
+test('Wi-Fi e broker vão em pedaços de até 31 bytes, sem partir um caractere', () => {
+  const s = {
+    ssid: 'Café da Manhã 2,4 GHz ✓✓✓',
+    pass: ' senha com espaço no fim ',
+    host: 'broker.exemplo.com',
+    user: 'vhost:usuario',
+    mpass: 'x'.repeat(64),
+  }
+  const commands = netCommands(s)
+  assert.equal(commands.at(-1), 'wifi on')
+  for (const c of commands) assert.ok(new TextEncoder().encode(c).length <= 31, c)
+  // remonta como o firmware: o campo começa no prefixo e o "wifi + " continua o último
+  const got: Record<string, string> = {}
+  let field = ''
+  for (const c of commands.slice(0, -1)) {
+    const m = c.match(/^(wifi ssid|wifi pass|mqtt host|mqtt user|mqtt pass) /)
+    if (m) {
+      field = m[1]!
+      got[field] = c.slice(10)
+    } else {
+      assert.ok(c.startsWith('wifi + '), c)
+      got[field] += c.slice(7)
+    }
+  }
+  assert.deepEqual(got, {
+    'wifi ssid': s.ssid,
+    'wifi pass': s.pass,
+    'mqtt host': s.host,
+    'mqtt user': s.user,
+    'mqtt pass': s.mpass,
+  })
+  assert.ok(firmware.includes('"wifi ssid ", "wifi pass ", "mqtt host ", "mqtt user ", "mqtt pass "'))
+  assert.equal(netCommands({ ssid: 'a', pass: '', host: '', user: '', mpass: '' })[1], 'wifi pass ')
 })

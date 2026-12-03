@@ -49,6 +49,13 @@ batem e que os hooks só mandam comandos que existem.
 | `tune N` | Toca a música enviada se chegaram exatamente N notas; senão, faz o som de erro. Some ao desligar |
 | `off` | Desliga (deep sleep). Para ligar, segure o botão por 1 s |
 | `status` | Só na serial: imprime o status (no BLE, leia a característica de status) |
+| `wifi ssid NOME`, `wifi pass SENHA` | Rede Wi-Fi (2,4 GHz) e senha (a partir do 1.5.0). Sem `trim`: espaços contam. Só valem depois do `wifi on` |
+| `mqtt host HOST`, `mqtt user USUÁRIO`, `mqtt pass SENHA` | O broker MQTT (porta 8883, TLS). O painel pega os dados em `/api/devices/provision` |
+| `wifi + RESTO` | Continua o último campo, para valores que não cabem em 31 bytes (o `netCommands` de `shared/protocol.ts` corta) |
+| `wifi on` | Guarda a rede e o broker na flash e conecta. Nunca imprime as senhas |
+| `wifi off`, `wifi forget` | Desconecta (guardando a configuração) ou esquece a rede e o broker |
+| `pair` | Por 10 s, o status (serial e BLE) leva também a `key` do Companion, para o painel ligá-lo à conta. Nunca pela internet |
+| `unpair` | Tira a chave do status antes dos 10 s |
 
 Animações do `look` (a ordem de `ANIMS` em `shared/protocol.ts`):
 
@@ -90,7 +97,7 @@ Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: .
 ## Status
 
 ```json
-{ "fw": "1.1.0", "state": "done", "vol": 60, "bri": 40, "flip": 0, "bat": 87, "mv": 4012, "i2c": [60] }
+{ "fw": "1.5.0", "state": "done", "vol": 60, "bri": 40, "flip": 0, "bat": 87, "mv": 4012, "i2c": [60], "net": "mqtt", "rssi": -61, "id": "b58f…c19a" }
 ```
 
 | Campo | O quê |
@@ -102,8 +109,31 @@ Comando desconhecido não muda nada; na serial, aparece `comando desconhecido: .
 | `bat` | Carga da bateria em %, ou `-1` sem bateria (só USB, ou no Wokwi) |
 | `mv` | Tensão da bateria em mV |
 | `i2c` | Endereços (decimal) encontrados no boot no superpoder das costas |
+| `net` | `off` (sem Wi-Fi), `wifi` (no Wi-Fi, sem o broker) ou `mqtt` (na internet). A partir do 1.5.0 |
+| `rssi` | Sinal do Wi-Fi em dBm (0 sem Wi-Fi) |
+| `id` | Identidade do Companion na internet: 16 bytes aleatórios em hexadecimal, criados no primeiro boot |
+| `key` | Só nos 10 s depois do `pair`, e só na serial e no BLE: a chave (32 bytes em hexadecimal) que assina os comandos |
 
 O site confere cada campo em `parseStatus` (`shared/protocol.ts`) antes de mostrar.
+
+## Pela internet
+
+Com o Wi-Fi e o broker configurados (pelo painel, no cartão Wi-Fi e acesso remoto), o Companion conecta no broker
+MQTT por TLS (só a raiz ISRG Root X1 é aceita, embutida no firmware), numa task própria para o loop nunca esperar.
+
+| Tópico | O quê |
+| --- | --- |
+| `companion/<id>/cmd` | Comandos, um por mensagem: `<contador> <HMAC> <comando>` |
+| `companion/<id>/status` | O status JSON (sem a chave), retido. Publicado ao conectar e quando muda o estado, o volume, o brilho, os olhos ou a bateria (de 10 em 10%). `offline` (retido) quando cai ou desliga |
+
+O HMAC é o HMAC-SHA256, com a chave do Companion, de `<contador> <comando>`, e vão os 16 primeiros bytes em
+hexadecimal (`signCommand` em `shared/remote.ts`). O Companion só aceita a mensagem se o HMAC confere e o contador é
+maior que o último aceito (guardado na flash): todos os Companions usam o mesmo usuário do broker, então quem ouvir uma
+mensagem não consegue repeti-la nem forjar outra. `wifi`, `mqtt` e `pair` nunca são aceitos pela internet, e o servidor
+só repassa os comandos de `remoteAllowed`. O comando aceito entra na mesma fila (`inbox`) que os do BLE.
+
+O servidor guarda a chave cifrada e começa o contador no relógio (milissegundos) quando o Companion é ligado à conta,
+então ligar de novo sempre fica acima do último contador que ele aceitou.
 
 ## Quando o plugin manda cada estado
 

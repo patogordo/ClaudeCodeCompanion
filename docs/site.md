@@ -13,6 +13,7 @@ servidor só cuida das contas e da biblioteca de cada pessoa. Sem conta, o paine
 | `/entrar` | Entrar ou criar conta: passkey, Google, GitHub ou e-mail e senha. `?voltar=` diz para onde ir depois |
 | `/conta` | Nome, senha, passkeys, contas Google/GitHub ligadas, sair e excluir a conta |
 | `/redefinir-senha` | Senha nova, pelo link do e-mail |
+| `/autorizar` | Permissão do OAuth para o conector do Claude (vem do `/api/auth/oauth2/authorize`) |
 | `/privacidade`, `/termos` | Política de Privacidade e Termos de Uso |
 
 ## API
@@ -25,6 +26,12 @@ servidor só cuida das contas e da biblioteca de cada pessoa. Sem conta, o paine
 | `PUT /api/library/songs`, `PUT /api/library/presets` | Salva itens (`{ items: [...] }`); o mesmo nome troca o que existe |
 | `DELETE /api/library/:kind/:name` | Apaga um item pelo nome |
 | `POST /api/library/sync` | Ao entrar: junta à conta o que estava no navegador, sem duplicar (nome repetido fica com o da conta) |
+| `GET /api/devices`, `POST /api/devices`, `DELETE /api/devices/:id` | Companions ligados à conta. O `POST` leva `{ id, key, name }`, lidos pelo `pair` |
+| `GET /api/devices/provision` | Endereço, usuário e senha do broker MQTT, para o painel mandar ao Companion (10 por hora) |
+| `POST /api/devices/:id/command` | `{ commands: [...] }`: só os de `remoteAllowed` (`shared/remote.ts`), assinados e publicados em ordem |
+| `GET /api/devices/:id/status` | O status retido no broker, ou `{ online: false }` (espera até 3 s) |
+| `POST /api/mcp` | Servidor MCP (Streamable HTTP, respostas em JSON) para o conector do Claude, com token OAuth |
+| `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/api/mcp` | Descoberta do OAuth (plugin `mcp` do Better Auth) |
 
 Tudo o que entra passa pelo zod de `shared/library.ts`, com os mesmos limites do navegador: até 50 músicas de até 300
 notas (`shared/songs.ts`, que também confere cada nota) e até 30 presets (`shared/presets.ts`).
@@ -35,6 +42,8 @@ notas (`shared/songs.ts`, que também confere cada nota) e até 30 presets (`sha
 | --- | --- |
 | `user`, `session`, `account`, `verification`, `passkey` | Do Better Auth: contas, sessões, logins ligados, tokens de e-mail e passkeys |
 | `songs` | Uma música por documento: `userId`, `name`, `bpm`, `notes`, `updatedAt`. Nome único por conta |
+| `devices` | Um Companion por documento: `userId`, `deviceId` (único), `key` (cifrada com AES-GCM, chave derivada do `BETTER_AUTH_SECRET`), `name`, `counter`, `createdAt` |
+| `oauthClient`, `oauthAccessToken`, `oauthRefreshToken`, `oauthConsent`, `jwks` | Do OAuth do conector (Better Auth) |
 | `presets` | Um preset por documento: `userId`, `name`, `vol`, `bri`, `flip`, `top`, `bottom`, `looks` e `sounds` (opcionais), `updatedAt`. Nome único por conta |
 
 O adaptador do Better Auth não cria índices: `ensureIndexes` (`server/utils/db.ts`) cria os únicos, os TTL de sessões
@@ -42,12 +51,29 @@ e tokens e os de busca. Roda no boot do servidor e no `pnpm db:push` (ou `pnpm d
 `.env.production`). Pode rodar quantas vezes quiser. As contas usam transações, então o MongoDB precisa ser um replica
 set (o Atlas já é; o `docker-compose.yml` sobe um de um nó). Excluir a conta apaga também as músicas e os presets dela.
 
+## Acesso pela internet e conector do Claude
+
+O Companion entra no Wi-Fi e no broker MQTT (CloudAMQP) pelo cartão Wi-Fi e acesso remoto do painel: conectado pelo
+USB ou pelo BLE, o painel busca o broker em `/api/devices/provision`, manda tudo ao Companion (`netCommands`), lê o id e
+a chave pelo `pair` e liga o Companion à conta. Depois, o botão Conectar pela internet faz o painel inteiro funcionar
+pela API (`useCompanion`, `via === 'internet'`). Formato das mensagens em `docs/protocolo.md`.
+
+O mesmo vale para o Claude: em Claude (app do celular ou claude.ai) → Configurações → Conectores → Adicionar conector
+personalizado, cole `https://companion.imrocha.dev/api/mcp`. O Claude registra o cliente sozinho (registro dinâmico),
+manda para o `/entrar` (qualquer login) e para o `/autorizar`. Ferramentas: `listar_companions`, `status`,
+`mudar_estado`, `cor_dos_olhos`, `volume`, `brilho`, `tocar_musica` (de fábrica ou das suas músicas) e `desligar`; todas
+passam pelo mesmo `sendRemote` do painel (dono, lista de comandos e assinatura).
+
 ## Segurança
 
 - `server/middleware/00.security.ts`: cabeçalhos (CSP, `X-Frame-Options`, `nosniff`), CSRF (só aceita escrita na API
   vinda do próprio site), limite do corpo (8 kB; 512 kB na biblioteca) e JSON obrigatório.
 - A CSP libera `http://localhost:47321`, a ponte do plugin no computador da pessoa.
-- `server/utils/rate-limit.ts`: 60 escritas por minuto na biblioteca, por conta. O Better Auth tem os próprios limites,
+- O `/api/mcp` e o token, registro, revogação e introspecção do OAuth (`/api/auth/oauth2/*`) ficam fora do CSRF: são
+  chamados de servidor para servidor, sem cookie.
+- `server/utils/rate-limit.ts`: 60 escritas por minuto na biblioteca, por conta.
+- O broker tem um usuário só (plano gratuito): a assinatura com a chave de cada Companion é o que impede uma conta de
+  mandar no Companion de outra. A senha do Wi-Fi vai só para o Companion; o site guarda a chave dele, cifrada. O Better Auth tem os próprios limites,
   contados pelo IP em que o app confia (`NUXT_TRUST_PROXY=1` na Vercel).
 - O pedido de senha nova responde no mesmo tempo com ou sem conta (`server/utils/steady.ts`), e os e-mails têm teto
   por destinatário e por cliente (`server/utils/mail.ts`).
@@ -84,6 +110,7 @@ Estão todas em [`.env.example`](../.env.example). Em produção:
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | De um OAuth App do GitHub |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP dos e-mails da conta (587 com STARTTLS ou 465) |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Opcional: outros endereços aceitos, separados por vírgula |
+| `MQTT_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` | Broker MQTT do acesso pela internet: `mqtts://host:8883`, usuário (`vhost:usuário` no CloudAMQP) e senha |
 
 Retornos do OAuth (cadastre os dois em cada provedor que for usar):
 

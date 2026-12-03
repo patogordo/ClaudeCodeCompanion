@@ -101,7 +101,7 @@ async def bridge() -> None:
 
     class Inbox(asyncio.DatagramProtocol):
         def datagram_received(self, data, addr):
-            inbox.put_nowait((data.decode(errors="ignore").strip()[:31], addr))
+            inbox.put_nowait((data.decode(errors="ignore").strip("\r\n")[:31], addr))  # espaços contam: SSID e senhas
 
     # falha se outra ponte já estiver na porta: só uma por máquina, para todas as sessões do Claude
     transport, _ = await loop.create_datagram_endpoint(Inbox, local_addr=(HOST, PORT))
@@ -150,7 +150,7 @@ async def bridge() -> None:
             elif method == "GET" and path == "/status":
                 code, reply = "200 OK", await run("status") or b""
             elif method == "POST" and path == "/send":
-                await run(body.decode(errors="ignore").strip()[:31])
+                await run(body.decode(errors="ignore").strip("\r\n")[:31])
                 code, reply = "204 No Content", b""
             else:
                 code, reply = "404 Not Found", b""

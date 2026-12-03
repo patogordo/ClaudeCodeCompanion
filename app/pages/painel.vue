@@ -227,6 +227,11 @@ const SECTIONS = [
             <span class="text-sm text-muted">Para ligar, segure o botão dele por 1 s.</span>
           </div>
         </section>
+
+        <section class="card p-5" aria-labelledby="internet-h">
+          <h2 id="internet-h" class="text-lg font-semibold">Wi-Fi e acesso remoto</h2>
+          <div class="mt-3"><RemoteCard /></div>
+        </section>
       </aside>
 
       <!-- Seções -->

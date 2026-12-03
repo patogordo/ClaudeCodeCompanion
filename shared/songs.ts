@@ -1,6 +1,6 @@
 // Músicas que a pessoa pede a uma IA (com o SONG_PROMPT) e cola no portal. Ficam no localStorage ou na conta
 // (shared/library.ts) e viajam num backup JSON; o mesmo parseSongs lê a resposta da IA, o backup e o que está salvo.
-import { SOUND_MAX, type Sound, type SoundSlot } from './protocol.ts'
+import { MAX_COMMAND, SOUND_MAX, type Sound, type SoundSlot } from './protocol.ts'
 
 export interface Song {
   name: string
@@ -10,7 +10,6 @@ export interface Song {
 
 export const MAX_SONGS = 50
 export const MAX_NOTES = 300 // TUNE_MAX em firmware/firmware.ino (há teste)
-const MAX_COMMAND = 31 // bytes por comando (docs/protocolo.md)
 const SEMITONE: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 
 export const SONG_PROMPT = `Transcreva a melodia principal de uma música para um buzzer que toca uma nota por vez.

@@ -1,2 +1,3 @@
-# Lista de bibliotecas do Wokwi (wokwi.com); no arduino-cli: arduino-cli lib install "Adafruit NeoPixel"
+# Lista de bibliotecas do Wokwi (wokwi.com); no arduino-cli: arduino-cli lib install "Adafruit NeoPixel" PubSubClient
 Adafruit NeoPixel
+PubSubClient

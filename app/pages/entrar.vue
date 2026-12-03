@@ -6,6 +6,14 @@ const route = useRoute()
 const { me, refreshMe } = useMe()
 const tab = ref<'signIn' | 'signUp' | 'forgot'>(route.query.criar ? 'signUp' : 'signIn')
 const redirect = computed(() => safeRedirect(route.query.voltar))
+// Vindo do OAuth (o conector do Claude): depois de entrar, volta ao authorize com os mesmos parâmetros, sem a assinatura
+// que o Better Auth acrescentou ao mandar para cá
+const oauthBack = computed(() => {
+  if (!route.query.sig || !route.query.client_id) return ''
+  const q = new URLSearchParams(location.search)
+  for (const k of [...q.keys()]) if (k === 'sig' || k === 'exp' || k.startsWith('ba_')) q.delete(k)
+  return `/api/auth/oauth2/authorize?${q}`
+})
 
 const name = ref('')
 const email = ref('')
@@ -20,7 +28,8 @@ const hasPasskeys = ref(false)
 onMounted(async () => {
   hasPasskeys.value = 'PublicKeyCredential' in window
   const current = await refreshMe()
-  if (current?.account) await navigateTo(route.query.voltar ? redirect.value : '/conta', { replace: true })
+  if (current?.account && oauthBack.value) location.replace(oauthBack.value)
+  else if (current?.account) await navigateTo(route.query.voltar ? redirect.value : '/conta', { replace: true })
 })
 
 function show(next: typeof tab.value) {
@@ -48,6 +57,7 @@ async function run(action: () => Promise<AuthResult>): Promise<boolean> {
 }
 
 async function signedIn() {
+  if (oauthBack.value) return location.assign(oauthBack.value)
   await refreshMe()
   await navigateTo(redirect.value)
 }
@@ -64,7 +74,9 @@ async function signUp() {
       email: address,
       password: password.value,
       name: name.value.trim(),
-      callbackURL: `/entrar?verificado=1${route.query.voltar ? `&voltar=${encodeURIComponent(redirect.value)}` : ''}`,
+      callbackURL: oauthBack.value
+        ? `${route.fullPath}&verificado=1`
+        : `/entrar?verificado=1${route.query.voltar ? `&voltar=${encodeURIComponent(redirect.value)}` : ''}`,
     }),
   )
   if (ok) {
@@ -85,7 +97,9 @@ async function passkey() {
 }
 
 async function social(provider: 'github' | 'google') {
-  await run(() => authClient.signIn.social({ provider, callbackURL: redirect.value, errorCallbackURL: '/entrar' }))
+  await run(() =>
+    authClient.signIn.social({ provider, callbackURL: oauthBack.value || redirect.value, errorCallbackURL: '/entrar' }),
+  )
 }
 </script>
 

@@ -17,6 +17,18 @@ export interface PresetDoc extends Preset {
   updatedAt: Date
 }
 
+// Um Companion ligado à conta para o acesso pela internet. A chave do HMAC fica cifrada (server/utils/devices.ts);
+// counter é o último contador usado na assinatura.
+export interface DeviceDoc {
+  _id?: ObjectId
+  userId: string
+  deviceId: string
+  key: string
+  name: string
+  counter: number
+  createdAt: Date
+}
+
 const g = globalThis as unknown as { __companionMongo?: MongoClient; __companionMongoReady?: Promise<MongoClient> }
 
 function forget(client: MongoClient) {
@@ -59,6 +71,7 @@ export function cols() {
   return {
     songs: db.collection<SongDoc>('songs'),
     presets: db.collection<PresetDoc>('presets'),
+    devices: db.collection<DeviceDoc>('devices'),
     users: db.collection('user'),
     sessions: db.collection('session'),
     accounts: db.collection('account'),
@@ -73,6 +86,8 @@ export async function ensureIndexes() {
   await Promise.all([
     c.songs.createIndex({ userId: 1, name: 1 }, { unique: true, name: 'user_name' }),
     c.presets.createIndex({ userId: 1, name: 1 }, { unique: true, name: 'user_name' }),
+    c.devices.createIndex({ deviceId: 1 }, { unique: true }),
+    c.devices.createIndex({ userId: 1 }),
     c.users.createIndex({ email: 1 }, { unique: true }),
     c.sessions.createIndex({ token: 1 }, { unique: true }),
     c.sessions.createIndex({ userId: 1 }),
